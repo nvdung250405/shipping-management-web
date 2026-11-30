@@ -8,9 +8,7 @@
     ViewData["Title"] = "Chi tiết đơn hàng";
     var shippers = ViewBag.Shippers as List<BTLWebVanChuyen.Models.Employee> ?? new List<BTLWebVanChuyen.Models.Employee>();
     var warehouses = ViewBag.Warehouses as List<BTLWebVanChuyen.Models.Warehouse> ?? new List<BTLWebVanChuyen.Models.Warehouse>();
-    var deliveryWarehouses = ViewBag.DeliveryWarehouses as List<BTLWebVanChuyen.Models.Warehouse> ?? new List<BTLWebVanChuyen.Models.Warehouse>();
 
-    // --- Lấy User ID ---
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
     var assignedShipperUserId = Model.Shipper?.UserId;
 
@@ -19,28 +17,24 @@
     bool isCrossArea = Model.PickupAreaId != Model.DeliveryAreaId;
     bool isFinalState = Model.Status == OrderStatus.Delivered || Model.Status == OrderStatus.Returned || Model.Status == OrderStatus.Cancelled || Model.Status == OrderStatus.ReturnFailed;
     bool isPaid = Model.PaymentStatus == PaymentStatus.Paid;
-    bool senderMustPayOnline = Model.Payer == PayerType.Sender && Model.PaymentMethod == "Online" && !isPaid;
+    bool senderMustPayOnline = Model.Payer == PayerType.Sender && Model.PaymentMethod == "Online"
+        && (Model.PaymentStatus == PaymentStatus.Unpaid || Model.PaymentStatus == PaymentStatus.ProcessingOnline);
 
-    // Logic hiển thị nút Thu Tiền cho Shipper
     bool showShipperCollectBtn = false;
-    if (User.IsInRole("Shipper") && Model.PaymentStatus == PaymentStatus.Unpaid)
+    if (User.IsInRole("Shipper") && Model.PaymentStatus == PaymentStatus.Unpaid && Model.PaymentMethod == "COD")
     {
-        if (Model.Status == OrderStatus.Picking && Model.Payer == PayerType.Sender && Model.PaymentMethod == "COD") showShipperCollectBtn = true;
+        if (Model.Status == OrderStatus.Picking && Model.Payer == PayerType.Sender) showShipperCollectBtn = true;
         else if (Model.Status == OrderStatus.Delivering && Model.Payer == PayerType.Receiver) showShipperCollectBtn = true;
     }
-    // Lấy ID khu vực của Dispatcher
+
     int? currentDispatcherAreaId = ViewBag.CurrentDispatcherAreaId as int?;
 
-
-    // === [FIX LOGIC LỘ TRÌNH ĐỘNG] ===
-    // Đơn hàng được coi là đang trong chiều hoàn trả nếu trạng thái >= ReadyToReturn, hoặc là Returning.
     bool isReturningFlow = Model.Status == OrderStatus.ReadyToReturn
                            || Model.Status == OrderStatus.Returning
                            || Model.Status == OrderStatus.ArrivedPickupTerminal
                            || Model.Status == OrderStatus.AssignedReturnShipper
                            || Model.Status == OrderStatus.ReturningToSender;
 
-    // Đảo ngược các biến hiển thị khi ở chiều hoàn trả
     var currentSourceArea = isReturningFlow ? Model.DeliveryArea : Model.PickupArea;
     var currentDestArea = isReturningFlow ? Model.PickupArea : Model.DeliveryArea;
     var currentSourceAddress = isReturningFlow ? Model.DeliveryAddress : Model.PickupAddress;
@@ -51,7 +45,7 @@
 
 <div class="row justify-content-center mt-4">
     <div class="col-md-10 col-lg-8">
-        @* === KHỐI THANH TOÁN CHO KHÁCH HÀNG (NGƯỜI GỬI) === *@
+        @* === KHỐI THANH TOÁN BẰNG VÍ CHO KHÁCH HÀNG === *@
         @if (User.IsInRole("Customer") && senderMustPayOnline && !isFinalState)
         {
             <div class="alert alert-warning border-0 shadow-sm rounded-4 mb-4 d-flex align-items-center justify-content-between flex-wrap">
@@ -59,12 +53,15 @@
                     <i class="fa-solid fa-wallet fa-2x me-3 text-warning"></i>
                     <div>
                         <h6 class="fw-bold mb-0">Yêu cầu thanh toán</h6>
-                        <small>Đơn hàng cần thanh toán Online để được xử lý.</small>
+                        <small>Đơn hàng cần thanh toán Online bằng ví điện tử để được xử lý.</small>
                     </div>
                 </div>
-                <a asp-action="Pay" asp-route-id="@Model.Id" class="btn btn-success fw-bold rounded-pill px-4 shadow-sm mt-3 mt-sm-0">
-                    <i class="fa-solid fa-credit-card me-2"></i> Thanh toán VNPay
-                </a>
+                <form asp-action="PayWithWallet" method="post" onsubmit="return confirm('Xác nhận thanh toán @Model.TotalPrice.ToString("N0") đ từ ví của bạn?');">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-success fw-bold rounded-pill px-4 shadow-sm mt-3 mt-sm-0">
+                        <i class="fa-solid fa-wallet me-2"></i> Thanh toán bằng Ví
+                    </button>
+                </form>
             </div>
         }
 
@@ -99,7 +96,6 @@
                     <div class="col-md-6">
                         <h6 class="text-uppercase text-primary fw-bold mb-3 border-bottom pb-2">Hành trình & Chi phí</h6>
                         <dl class="row g-2">
-                            @* HIỂN THỊ ĐỘNG: ĐIỂM NGUỒN VÀ ĐIỂM ĐÍCH *@
                             <dt class="col-sm-5 text-secondary small text-uppercase">Điểm NGUỒN</dt>
                             <dd class="col-sm-7">
                                 @currentSourceArea.AreaName <br />
@@ -126,6 +122,14 @@
                                 {
                                     <span class="badge bg-success">Đã thanh toán</span>
                                 }
+                                else if (Model.PaymentStatus == PaymentStatus.Refunded)
+                                {
+                                    <span class="badge bg-info text-dark">Đã hoàn tiền</span>
+                                }
+                                else if (Model.PaymentStatus == PaymentStatus.ProcessingOnline)
+                                {
+                                    <span class="badge bg-warning text-dark">Chờ thanh toán Online</span>
+                                }
                                 else
                                 {
                                     <span class="badge bg-warning text-dark">Chưa thanh toán</span>
@@ -138,35 +142,37 @@
                     </div>
                 </div>
 
-                @* --- HIỂN THỊ TRẠNG THÁI LÔ HÀNG (Nếu đơn đang nằm trong lô) --- *@
-                @if (Model.ShipmentBatchId != null)
+                @* --- HIỂN THỊ TRẠNG THÁI LÔ HÀNG --- *@
+                @if (Model.ShipmentBatchId != null && Model.ShipmentBatch != null)
                 {
                     <div class="alert alert-info d-flex align-items-center shadow-sm rounded-3 mb-4">
                         <i class="fa-solid fa-truck-fast fa-2x me-3"></i>
                         <div>
                             <strong>Đơn hàng đang đi theo Lô:</strong>
-                            <a asp-controller="ShipmentBatch" asp-action="Details" asp-route-id="@Model.ShipmentBatchId" class="fw-bold text-decoration-none">
-                                @Model.ShipmentBatch?.BatchCode
-                            </a>
+                            @if (User.IsInRole("Admin") || User.IsInRole("Dispatcher"))
+                            {
+                                <a asp-controller="ShipmentBatch" asp-action="Details" asp-route-id="@Model.ShipmentBatchId" class="fw-bold text-decoration-none">
+                                    @Model.ShipmentBatch.BatchCode
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="fw-bold">@Model.ShipmentBatch.BatchCode</span>
+                            }
                             <br />
                             <small>
                                 Trạng thái lô:
-                                @if (Model.ShipmentBatch?.Status == BTLWebVanChuyen.Models.ShipmentBatchStatus.Created)
+                                @if (Model.ShipmentBatch.Status == ShipmentBatchStatus.Created)
                                 {
                                     <span class="fw-bold">Đang gom đơn</span>
-                                    ;
                                 }
-                                else if (Model.ShipmentBatch?.Status == BTLWebVanChuyen.Models.ShipmentBatchStatus.InTransit)
+                                else if (Model.ShipmentBatch.Status == ShipmentBatchStatus.InTransit)
                                 {
-
                                     <span class="fw-bold text-warning">Đang vận chuyển</span>
-                                    ;
                                 }
-                                else
+                                else if (Model.ShipmentBatch.Status == ShipmentBatchStatus.Completed)
                                 {
-
                                     <span class="fw-bold text-success">Đã đến kho đích</span>
-                                    ;
                                 }
                             </small>
                         </div>
@@ -189,17 +195,21 @@
                 </div>
 
                 @* === QUẢN LÝ ĐƠN HÀNG === *@
-                @if (User.Identity!.IsAuthenticated && !isFinalState)
+                @if (User.Identity != null && User.Identity.IsAuthenticated && !isFinalState)
                 {
                     <hr class="my-4">
                     <h5 class="text-primary fw-bold mb-4"><i class="fa-solid fa-cog me-2"></i> Quản lý Đơn hàng</h5>
+                    @Html.AntiForgeryToken()
 
-                    @* --- CUSTOMER: HỦY ĐƠN --- *@
+                    @* --- CUSTOMER: SỬA / HỦY ĐƠN --- *@
                     @if (User.IsInRole("Customer"))
                     {
                         if (Model.Status == OrderStatus.Pending)
                         {
-                            <div class="text-end mb-3">
+                            <div class="d-flex justify-content-end gap-2 mb-3">
+                                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-warning rounded-pill fw-bold">
+                                    <i class="fa-solid fa-pen-to-square me-2"></i> Chỉnh sửa đơn
+                                </a>
                                 <button type="button" id="btn-customer-cancel" class="btn btn-outline-danger rounded-pill fw-bold">
                                     <i class="fa-solid fa-xmark me-2"></i> Hủy đơn hàng
                                 </button>
@@ -229,7 +239,7 @@
 
                             @* A. GÁN LẤY HÀNG (Dispatcher KHU VỰC LẤY) *@
                             @if ((Model.Status == OrderStatus.Pending || Model.Status == OrderStatus.PickupFailed)
-                                            && currentDispatcherAreaId == Model.PickupAreaId)
+                                && currentDispatcherAreaId == Model.PickupAreaId)
                             {
                                 hasDispatcherAction = true;
                                 <div class="card shadow-sm border-primary mb-3">
@@ -239,106 +249,104 @@
                                             <input type="hidden" name="orderId" value="@Model.Id" />
                                             <div class="flex-grow-1">
                                                 <select name="shipperId" class="form-select" required>
-                                                    <option value="">-- Chọn Shipper --</option>@foreach (var s in shippers) {
-                                                    <option value="@s.Id">@s.User!.FullName</option>
-                                                }
-                                            </select>
-                                        </div>
-                                        <div class="flex-grow-1">
-                                            <select name="warehouseId" class="form-select" required>
-                                                <option value="">-- Chọn Kho --</option>@foreach (var w in warehouses) {
-                                                <option value="@w.Id">@w.Name</option>
-                                            }
-                                        </select>
-                                    </div>
-                                    <div class="w-100 text-end mt-2"><button class="btn btn-primary rounded-pill px-4 fw-bold">Gán Lấy</button></div>
-                                </form>
-                                @if (Model.Status == OrderStatus.PickupFailed)
-                                {
-                                    <div class="mt-2 text-end"><button onclick="updateOrderStatus(@Model.Id, '@OrderStatus.Cancelled')" class="btn btn-danger btn-sm rounded-pill">Hủy đơn</button></div>
-                                }
-                            </div>
-                        </div>
-                    }
-
-                    @* D. GÁN GIAO HÀNG (Dispatcher KHU VỰC GIAO) *@
-                    @if ((Model.Status == OrderStatus.ArrivedDeliveryHub || (Model.Status == OrderStatus.PickupSuccess && !isCrossArea) || Model.Status == OrderStatus.DeliveryFailed)
-                                    && currentDispatcherAreaId == Model.DeliveryAreaId)
-                    {
-                        hasDispatcherAction = true;
-                        <div class="card shadow-sm border-success mb-3">
-                            <div class="card-body p-3">
-                                <h6 class="fw-bold text-success">Điều phối Giao hàng (Tại @Model.DeliveryArea.AreaName)</h6>
-                                <form asp-action="Assign" method="post" class="assign-form d-flex gap-2 flex-wrap">
-                                    <input type="hidden" name="orderId" value="@Model.Id" />
-                                    <div class="flex-grow-1">
-                                        <select name="shipperId" class="form-select" required>
-                                            <option value="">-- Chọn Shipper --</option>@foreach (var s in shippers) {
-                                            <option value="@s.Id">@s.User!.FullName</option>
+                                                    <option value="">-- Chọn Shipper --</option>
+                                                    @foreach (var s in shippers)
+                                                    {
+                                                        <option value="@s.Id">@s.User!.FullName</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <select name="warehouseId" class="form-select" required>
+                                                    <option value="">-- Chọn Kho --</option>
+                                                    @foreach (var w in warehouses)
+                                                    {
+                                                        <option value="@w.Id">@w.Name</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            <div class="w-100 text-end mt-2"><button class="btn btn-primary rounded-pill px-4 fw-bold">Gán Lấy</button></div>
+                                        </form>
+                                        @if (Model.Status == OrderStatus.PickupFailed)
+                                        {
+                                            <div class="mt-2 text-end"><button onclick="updateOrderStatus(@Model.Id, '@OrderStatus.Cancelled')" class="btn btn-danger btn-sm rounded-pill">Hủy đơn</button></div>
                                         }
-                                    </select>
+                                    </div>
                                 </div>
-                                <div class="w-100 text-end mt-2"><button class="btn btn-success rounded-pill px-4 fw-bold">Gán Giao</button></div>
-                            </form>
-                            @if (Model.Status == OrderStatus.DeliveryFailed)
-                            {
-                                <div class="mt-2 text-end"><button onclick="updateOrderStatus(@Model.Id, '@OrderStatus.ReadyToReturn')" class="btn btn-secondary btn-sm rounded-pill">Chuyển chờ hoàn trả</button></div>
                             }
-                        </div>
-                    </div>
-                }
 
-                @* E. GÁN HOÀN TRẢ (Dispatcher KHU VỰC LẤY - Sau khi Lô hàng hoàn đã nhập kho) *@
-                @if (Model.Status == OrderStatus.ArrivedPickupTerminal && currentDispatcherAreaId == Model.PickupAreaId)
-                {
-                    hasDispatcherAction = true;
-                    <div class="card shadow-sm border-secondary mb-3">
-                        <div class="card-body p-3">
-                            <h6 class="fw-bold text-secondary">Điều phối Hoàn trả (Trả lại người gửi)</h6>
-                            <form asp-action="Assign" method="post" class="assign-form d-flex gap-2 flex-wrap">
-                                <input type="hidden" name="orderId" value="@Model.Id" />
-                                <div class="flex-grow-1">
-                                    <select name="shipperId" class="form-select" required>
-                                        <option value="">-- Chọn Shipper --</option>@foreach (var s in shippers) {
-                                        <option value="@s.Id">@s.User!.FullName</option>
-                                    }
-                                </select>
-                            </div>
-                            <input type="hidden" name="warehouseId" value="@Model.PickupWarehouseId" />
-                            <div class="w-100 text-end mt-2"><button class="btn btn-secondary rounded-pill px-4 fw-bold">Gán Trả</button></div>
-                        </form>
-                    </div>
-                </div>
-                                }
+                            @* D. GÁN GIAO HÀNG (Dispatcher KHU VỰC GIAO) *@
+                            @if ((Model.Status == OrderStatus.ArrivedDeliveryHub || (Model.Status == OrderStatus.PickupSuccess && !isCrossArea) || Model.Status == OrderStatus.DeliveryFailed)
+                                && currentDispatcherAreaId == Model.DeliveryAreaId)
+                            {
+                                hasDispatcherAction = true;
+                                <div class="card shadow-sm border-success mb-3">
+                                    <div class="card-body p-3">
+                                        <h6 class="fw-bold text-success">Điều phối Giao hàng (Tại @Model.DeliveryArea.AreaName)</h6>
+                                        <form asp-action="Assign" method="post" class="assign-form d-flex gap-2 flex-wrap">
+                                            <input type="hidden" name="orderId" value="@Model.Id" />
+                                            <div class="flex-grow-1">
+                                                <select name="shipperId" class="form-select" required>
+                                                    <option value="">-- Chọn Shipper --</option>
+                                                    @foreach (var s in shippers)
+                                                    {
+                                                        <option value="@s.Id">@s.User!.FullName</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            <div class="w-100 text-end mt-2"><button class="btn btn-success rounded-pill px-4 fw-bold">Gán Giao</button></div>
+                                        </form>
+                                        @if (Model.Status == OrderStatus.DeliveryFailed)
+                                        {
+                                            <div class="mt-2 text-end"><button onclick="updateOrderStatus(@Model.Id, '@OrderStatus.ReadyToReturn')" class="btn btn-secondary btn-sm rounded-pill">Chuyển chờ hoàn trả</button></div>
+                                        }
+                                    </div>
+                                </div>
+                            }
 
-                @if (!hasDispatcherAction)
-                {
-                    <div class="alert alert-light w-100 text-center border mb-0 text-muted">
-                        Hiện tại không có hành động nào khả dụng.
-                    </div>
-                }
-                                }
-                                }
-                                }
+                            @* E. GÁN HOÀN TRẢ (Dispatcher KHU VỰC LẤY) *@
+                            @if ((Model.Status == OrderStatus.ArrivedPickupTerminal || (Model.Status == OrderStatus.ReadyToReturn && !isCrossArea))
+                                && currentDispatcherAreaId == Model.PickupAreaId)
+                            {
+                                hasDispatcherAction = true;
+                                <div class="card shadow-sm border-secondary mb-3">
+                                    <div class="card-body p-3">
+                                        <h6 class="fw-bold text-secondary">Điều phối Hoàn trả (Trả lại người gửi)</h6>
+                                        <form asp-action="Assign" method="post" class="assign-form d-flex gap-2 flex-wrap">
+                                            <input type="hidden" name="orderId" value="@Model.Id" />
+                                            <div class="flex-grow-1">
+                                                <select name="shipperId" class="form-select" required>
+                                                    <option value="">-- Chọn Shipper --</option>
+                                                    @foreach (var s in shippers)
+                                                    {
+                                                        <option value="@s.Id">@s.User!.FullName</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            @if (Model.PickupWarehouseId.HasValue)
+                                            {
+                                                <input type="hidden" name="warehouseId" value="@Model.PickupWarehouseId" />
+                                            }
+                                            <div class="w-100 text-end mt-2"><button class="btn btn-secondary rounded-pill px-4 fw-bold">Gán Trả</button></div>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
 
-                @* --- SHIPPER CONTROL --- *@
-                @if (User.IsInRole("Shipper"))
-                {
-                    @if (!isMyOrder)
-                    {
-                        @*<div class="alert alert-secondary small mb-3">
-                            <i class="fa-solid fa-bug me-2"></i><strong>Debug Info (Shipper):</strong><br />
-                            - Đơn được gán cho: <strong>@(assignedShipperUserId ?? "Chưa gán")</strong><br />
-                            - ID của bạn: <strong>@currentUserId</strong>
-                        </div>*@
+                            @if (!hasDispatcherAction)
+                            {
+                                <div class="alert alert-light w-100 text-center border mb-0 text-muted">
+                                    Hiện tại không có hành động nào khả dụng.
+                                </div>
+                            }
+                        }
                     }
-                    else
+
+                    @* --- SHIPPER CONTROL --- *@
+                    @if (User.IsInRole("Shipper") && isMyOrder)
                     {
                         <div class="card shadow-sm border-dark mb-3">
                             <div class="card-body p-3">
-                                @Html.AntiForgeryToken()
-
-                                @* 1. LOGIC THU TIỀN *@
                                 @if (showShipperCollectBtn)
                                 {
                                     <div class="alert alert-warning d-flex justify-content-between align-items-center mb-3 border-0 shadow-sm">
@@ -416,13 +424,7 @@
                                         }
                                     }
 
-                                    @* C. QUY TRÌNH HOÀN TRẢ (Đầy đủ) *@
-                                    else if (Model.Status == OrderStatus.Returning)
-                                    {
-                                        <button onclick="updateOrderStatus(@Model.Id, '@OrderStatus.ArrivedPickupTerminal')" class="btn btn-secondary rounded-pill fw-bold flex-grow-1">
-                                            <i class="fa-solid fa-warehouse me-2"></i>Đã trả hàng về kho lấy
-                                        </button>
-                                    }
+                                    @* C. QUY TRÌNH HOÀN TRẢ *@
                                     else if (Model.Status == OrderStatus.AssignedReturnShipper)
                                     {
                                         <button onclick="updateOrderStatus(@Model.Id, '@OrderStatus.ReturningToSender')" class="btn btn-secondary rounded-pill fw-bold flex-grow-1">
@@ -470,38 +472,37 @@
             else if (status === '@OrderStatus.PickupSuccess') actionName = "XÁC NHẬN LẤY THÀNH CÔNG";
             else if (status === '@OrderStatus.Delivering') actionName = "BẮT ĐẦU ĐI GIAO";
             else if (status === '@OrderStatus.Delivered') actionName = "XÁC NHẬN GIAO THÀNH CÔNG";
-            else if (status === '@OrderStatus.ArrivedPickupTerminal') actionName = "XÁC NHẬN HÀNG ĐÃ VỀ KHO";
             else if (status === '@OrderStatus.ReturningToSender') actionName = "BẮT ĐẦU ĐI TRẢ KHÁCH";
             else if (status === '@OrderStatus.Returned') actionName = "XÁC NHẬN TRẢ HÀNG THÀNH CÔNG";
 
-            if(!confirm(`Bạn chắc chắn muốn ${actionName}?`)) return;
+            if (!confirm(`Bạn chắc chắn muốn ${actionName}?`)) return;
 
             var token = $('input[name="__RequestVerificationToken"]').val();
             $.post('@Url.Action("UpdateStatus", "Order")', {
                 orderId: orderId, status: status, __RequestVerificationToken: token
-            }).done(function(res) {
-                if(res.success) location.reload(); else alert("Lỗi: " + res.message);
-            }).fail(function() { alert("Lỗi kết nối đến máy chủ."); });
+            }).done(function (res) {
+                if (res.success) location.reload(); else alert("Lỗi: " + res.message);
+            }).fail(function () { alert("Lỗi kết nối đến máy chủ."); });
         }
 
-        $('#btn-confirm-cod').click(function() {
-            if(!confirm("Xác nhận bạn ĐÃ THU TIỀN từ khách hàng? Hành động này không thể hoàn tác.")) return;
+        $('#btn-confirm-cod').click(function () {
+            if (!confirm("Xác nhận bạn ĐÃ THU TIỀN từ khách hàng? Hành động này không thể hoàn tác.")) return;
             var token = $('input[name="__RequestVerificationToken"]').val();
             $.post('@Url.Action("ConfirmCodCollection", "Order")', { orderId: '@Model.Id', __RequestVerificationToken: token })
-             .done(function(res) { if(res.success) { alert("Đã xác nhận thu tiền thành công!"); location.reload(); } else alert(res.message); });
+                .done(function (res) { if (res.success) { alert("Đã xác nhận thu tiền thành công!"); location.reload(); } else alert(res.message); });
         });
 
-        $('#btn-customer-cancel').click(function() {
-            if(!confirm("Bạn có chắc chắn muốn hủy đơn hàng này không?")) return;
+        $('#btn-customer-cancel').click(function () {
+            if (!confirm("Bạn có chắc chắn muốn hủy đơn hàng này không?")) return;
             var token = $('input[name="__RequestVerificationToken"]').val();
             $.post('@Url.Action("Cancel", "Order")', { orderId: '@Model.Id', __RequestVerificationToken: token })
-             .done(function(res) { if(res.success) { location.reload(); } else alert(res.message); });
+                .done(function (res) { if (res.success) { location.reload(); } else alert(res.message); });
         });
 
-        $('.assign-form').on('submit', function(e) {
+        $('.assign-form').on('submit', function (e) {
             e.preventDefault();
             $.post($(this).attr('action'), $(this).serialize())
-             .done(function(res) { if(res.success) location.reload(); else alert(res.message); });
+                .done(function (res) { if (res.success) location.reload(); else alert(res.message); });
         });
 
         function goBack() {

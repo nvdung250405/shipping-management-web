@@ -5,13 +5,13 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<div class="container-fluid bg-primary py-5 mb-5" style="background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url('https://images.unsplash.com/photo-1578575437130-527eed3abbec?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'); background-size: cover; background-position: center;">
+<div class="container-fluid bg-primary py-5 mb-5" style="background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('https://images.unsplash.com/photo-1578575437130-527eed3abbec?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'); background-size: cover; background-position: center;">
     <div class="container py-5">
         <div class="row justify-content-center">
             <div class="col-lg-10 text-center">
-                <h1 class="display-3 text-white animated slideInDown">Đăng Ký</h1>
+                <h1 class="display-3 text-white">Đăng Ký</h1>
                 <nav aria-label="breadcrumb">
-                    <ol class="breadcrumb justify-content-center animated slideInDown">
+                    <ol class="breadcrumb justify-content-center">
                         <li class="breadcrumb-item"><a class="text-white" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
                         <li class="breadcrumb-item text-white active" aria-current="page">Đăng ký</li>
                     </ol>
@@ -24,22 +24,22 @@
     <div class="container">
         <div class="row justify-content-center">
             <div class="col-lg-6">
-                <div class="bg-light rounded p-5 shadow-sm wow fadeInUp" data-wow-delay="0.1s">
+                <div class="bg-light rounded p-5 shadow-sm">
                     <div class="text-center mb-4">
                         <h3 class="text-primary text-uppercase">Tạo tài khoản mới</h3>
                         <p class="text-muted">Tham gia cùng chúng tôi để quản lý đơn hàng dễ dàng hơn.</p>
                     </div>
                     <form asp-action="Register" method="post">
-                        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
                         <div class="form-floating mb-3">
-                            <input asp-for="FullName" class="form-control border-0" id="floatingName" placeholder="Nguyễn Văn A" style="height: 55px;">
+                            <input asp-for="FullName" class="form-control border-0" id="floatingName" placeholder="Nguyễn Văn A" style="height: 55px;" />
                             <label for="floatingName">Họ và Tên</label>
                             <span asp-validation-for="FullName" class="text-danger"></span>
                         </div>
 
                         <div class="form-floating mb-3">
-                            <input asp-for="Email" class="form-control border-0" id="floatingEmail" placeholder="name@example.com" style="height: 55px;">
+                            <input asp-for="Email" class="form-control border-0" id="floatingEmail" placeholder="name@example.com" style="height: 55px;" />
                             <label for="floatingEmail">Địa chỉ Email</label>
                             <span asp-validation-for="Email" class="text-danger"></span>
                         </div>
@@ -47,19 +47,19 @@
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
                                 <div class="form-floating">
-                                    <input asp-for="Password" type="password" class="form-control border-0" id="floatingPassword" placeholder="Mật khẩu" style="height: 55px;">
+                                    <input asp-for="Password" type="password" class="form-control border-0" id="floatingPassword" placeholder="Mật khẩu" style="height: 55px;" />
                                     <label for="floatingPassword">Mật khẩu</label>
                                 </div>
+                                <span asp-validation-for="Password" class="text-danger small d-block mt-1"></span>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-floating">
-                                    <input asp-for="ConfirmPassword" type="password" class="form-control border-0" id="floatingConfirmPassword" placeholder="Nhập lại mật khẩu" style="height: 55px;">
+                                    <input asp-for="ConfirmPassword" type="password" class="form-control border-0" id="floatingConfirmPassword" placeholder="Nhập lại mật khẩu" style="height: 55px;" />
                                     <label for="floatingConfirmPassword">Xác nhận mật khẩu</label>
                                 </div>
+                                <span asp-validation-for="ConfirmPassword" class="text-danger small d-block mt-1"></span>
                             </div>
                         </div>
-                        <span asp-validation-for="Password" class="text-danger d-block mb-2"></span>
-                        <span asp-validation-for="ConfirmPassword" class="text-danger d-block mb-2"></span>
 
                         <div class="d-grid mt-4">
                             <button type="submit" class="btn btn-primary py-3 w-100 fw-bold">Đăng Ký Tài Khoản</button>

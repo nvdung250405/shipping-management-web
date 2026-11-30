@@ -1,4 +1,5 @@
-﻿using BTLWebVanChuyen.Data;
+﻿using System.ComponentModel.DataAnnotations;
+using BTLWebVanChuyen.Data;
 using BTLWebVanChuyen.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -8,6 +9,34 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BTLWebVanChuyen.Controllers
 {
+    public class EmployeeCreateInputModel
+    {
+        [Required(ErrorMessage = "Vui lòng nhập họ và tên.")]
+        [MaxLength(100, ErrorMessage = "Họ và tên tối đa 100 ký tự.")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Vui lòng nhập email.")]
+        [EmailAddress(ErrorMessage = "Email không đúng định dạng.")]
+        [MaxLength(256, ErrorMessage = "Email tối đa 256 ký tự.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Phone(ErrorMessage = "Số điện thoại không hợp lệ.")]
+        [MaxLength(20, ErrorMessage = "Số điện thoại tối đa 20 ký tự.")]
+        public string? PhoneNumber { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải từ 8 đến 100 ký tự.")]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Vui lòng chọn vai trò.")]
+        public string Role { get; set; } = "Dispatcher";
+
+        [Required(ErrorMessage = "Vui lòng chọn khu vực quản lý.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn khu vực quản lý.")]
+        public int? AreaId { get; set; }
+    }
+
     [Authorize(Roles = "Admin")]
     public class EmployeeController : Controller
     {
@@ -20,36 +49,47 @@ namespace BTLWebVanChuyen.Controllers
             _userManager = userManager;
         }
 
+        private async Task PopulateAreasDropDownAsync(int? selectedAreaId = null)
+        {
+            var areas = await _context.Areas.AsNoTracking().OrderBy(a => a.AreaName).ToListAsync();
+            ViewData["Areas"] = new SelectList(areas, "AreaId", "AreaName", selectedAreaId);
+        }
+
+        private static bool IsAllowedEmployeeRole(string? role) =>
+            role is "Dispatcher" or "Shipper";
+
         // ==========================================
         // 1. INDEX: Danh sách + Tìm kiếm + Lọc
         // ==========================================
-        public async Task<IActionResult> Index(string searchString, int? filterAreaId, EmployeeRole? filterRole)
+        public async Task<IActionResult> Index(string? searchString, int? filterAreaId, EmployeeRole? filterRole)
         {
             var query = _context.Employees
                 .Include(e => e.User)
                 .Include(e => e.Area)
+                .AsNoTracking()
                 .AsQueryable();
 
-            // 1. Tìm kiếm theo Tên hoặc Email
-            if (!string.IsNullOrEmpty(searchString))
+            if (!string.IsNullOrWhiteSpace(searchString))
             {
-                query = query.Where(e => e.User!.FullName.Contains(searchString) || e.User.Email!.Contains(searchString));
+                var term = searchString.Trim();
+                query = query.Where(e => e.User != null &&
+                    (e.User.FullName.Contains(term) || (e.User.Email != null && e.User.Email.Contains(term))));
             }
 
-            // 2. Lọc theo Khu vực
             if (filterAreaId.HasValue)
             {
-                query = query.Where(e => e.AreaId == filterAreaId);
+                query = query.Where(e => e.AreaId == filterAreaId.Value);
             }
 
-            // 3. Lọc theo Vai trò
             if (filterRole.HasValue)
             {
-                query = query.Where(e => e.Role == filterRole);
+                query = query.Where(e => e.Role == filterRole.Value);
             }
 
             ViewData["CurrentFilter"] = searchString;
-            ViewData["AreaId"] = new SelectList(_context.Areas, "AreaId", "AreaName", filterAreaId);
+            ViewData["FilterRole"] = filterRole.HasValue ? ((int)filterRole.Value).ToString() : string.Empty;
+            var areas = await _context.Areas.AsNoTracking().OrderBy(a => a.AreaName).ToListAsync();
+            ViewData["AreaId"] = new SelectList(areas, "AreaId", "AreaName", filterAreaId);
 
             return View(await query.ToListAsync());
         }
@@ -63,6 +103,7 @@ namespace BTLWebVanChuyen.Controllers
             var employee = await _context.Employees
                 .Include(e => e.User)
                 .Include(e => e.Area)
+                .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.Id == id);
             if (employee == null) return NotFound();
             return View(employee);
@@ -71,99 +112,118 @@ namespace BTLWebVanChuyen.Controllers
         // ==========================================
         // 3. CREATE: Tạo User + Employee
         // ==========================================
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            ViewData["Areas"] = new SelectList(_context.Areas, "AreaId", "AreaName");
-            return View();
+            await PopulateAreasDropDownAsync();
+            return View(new EmployeeCreateInputModel());
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Employee employee, string role)
+        public async Task<IActionResult> Create(EmployeeCreateInputModel input)
         {
-            // 1. Kiểm tra Model cơ bản (như AreaId)
-            if (employee.AreaId == 0)
+            if (!IsAllowedEmployeeRole(input.Role))
             {
-                ModelState.AddModelError("AreaId", "Vui lòng chọn khu vực quản lý.");
+                ModelState.AddModelError(nameof(input.Role), "Vai trò không hợp lệ. Chỉ cho phép Dispatcher hoặc Shipper.");
             }
 
-            // Lấy thông tin User từ form (do binding phức tạp)
-            // Trong View, name="User.Email", "User.FullName", "User.PasswordHash"
-            // Nhưng object employee.User có thể null nếu binding không khớp hết
-            // Nên ta lấy trực tiếp hoặc qua parameter binding
-
-            // Để đơn giản và chắc chắn, ta dùng employee.User nếu binding thành công
-            // Nếu không, ta cần thêm logic lấy từ Request.Form hoặc ViewModel riêng
-
-            // Giả sử binding thành công nhờ <input name="User.Email" ... />
-            if (ModelState.IsValid && employee.User != null)
+            if (input.AreaId.HasValue && !await _context.Areas.AnyAsync(a => a.AreaId == input.AreaId.Value))
             {
-                var user = new ApplicationUser
+                ModelState.AddModelError(nameof(input.AreaId), "Khu vực quản lý không tồn tại.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                await PopulateAreasDropDownAsync(input.AreaId);
+                return View(input);
+            }
+
+            var cleanEmail = input.Email.Trim();
+            var cleanFullName = input.FullName.Trim();
+            var cleanPhone = string.IsNullOrWhiteSpace(input.PhoneNumber) ? null : input.PhoneNumber.Trim();
+
+            var user = new ApplicationUser
+            {
+                UserName = cleanEmail,
+                Email = cleanEmail,
+                FullName = cleanFullName,
+                PhoneNumber = cleanPhone,
+                IsCustomer = false,
+                IsEmployee = true
+            };
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var createResult = await _userManager.CreateAsync(user, input.Password);
+                if (!createResult.Succeeded)
                 {
-                    UserName = employee.User.Email,
-                    Email = employee.User.Email,
-                    FullName = employee.User.FullName,
-                    IsCustomer = false // Nhân viên không phải khách hàng
-                };
-
-                // Lấy mật khẩu từ form (User.PasswordHash đang chứa password text từ input)
-                string password = employee.User.PasswordHash ?? "123@Abc";
-
-                var result = await _userManager.CreateAsync(user, password);
-
-                if (result.Succeeded)
-                {
-                    await _userManager.AddToRoleAsync(user, role);
-
-                    // Gán UserId vừa tạo cho Employee
-                    employee.UserId = user.Id;
-                    employee.Role = role == "Dispatcher" ? EmployeeRole.Dispatcher : EmployeeRole.Shipper;
-
-                    // Xóa object User con để tránh EF add lại User (vì User đã được tạo bởi UserManager)
-                    employee.User = null;
-
-                    _context.Employees.Add(employee);
-                    await _context.SaveChangesAsync();
-
-                    // Thông báo cho admin
-                    var adminUsers = await _userManager.GetUsersInRoleAsync("Admin");
-                    foreach (var admin in adminUsers)
-                    {
-                        _context.Notifications.Add(new Notification
-                        {
-                            UserId = admin.Id,
-                            Message = $"Nhân viên '{user.FullName}' ({role}) đã được thêm vào hệ thống.",
-                            CreatedAt = DateTime.Now,
-                            IsRead = false
-                        });
-                    }
-                    
-                    // Thông báo cho nhân viên mới
-                    _context.Notifications.Add(new Notification
-                    {
-                        UserId = user.Id,
-                        Message = $"Tài khoản nhân viên của bạn đã được tạo. Vai trò: {role}.",
-                        CreatedAt = DateTime.Now,
-                        IsRead = false
-                    });
-                    
-                    await _context.SaveChangesAsync();
-
-                    TempData["Message"] = "Thêm nhân viên thành công.";
-                    return RedirectToAction(nameof(Index));
-                }
-                else
-                {
-                    foreach (var error in result.Errors)
+                    await transaction.RollbackAsync();
+                    foreach (var error in createResult.Errors)
                     {
                         ModelState.AddModelError(string.Empty, error.Description);
                     }
+                    await PopulateAreasDropDownAsync(input.AreaId);
+                    return View(input);
                 }
+
+                var addRoleResult = await _userManager.AddToRoleAsync(user, input.Role);
+                if (!addRoleResult.Succeeded)
+                {
+                    await transaction.RollbackAsync();
+                    foreach (var error in addRoleResult.Errors)
+                    {
+                        ModelState.AddModelError(string.Empty, error.Description);
+                    }
+                    await PopulateAreasDropDownAsync(input.AreaId);
+                    return View(input);
+                }
+
+                var employee = new Employee
+                {
+                    UserId = user.Id,
+                    Role = input.Role == "Dispatcher" ? EmployeeRole.Dispatcher : EmployeeRole.Shipper,
+                    AreaId = input.AreaId
+                };
+
+                _context.Employees.Add(employee);
+                await _context.SaveChangesAsync();
+
+                var now = DateTime.Now;
+                var adminUsers = await _userManager.GetUsersInRoleAsync("Admin");
+                foreach (var admin in adminUsers)
+                {
+                    _context.Notifications.Add(new Notification
+                    {
+                        UserId = admin.Id,
+                        Message = $"Nhân viên '{user.FullName}' ({input.Role}) đã được thêm vào hệ thống.",
+                        CreatedAt = now,
+                        IsRead = false
+                    });
+                }
+
+                _context.Notifications.Add(new Notification
+                {
+                    UserId = user.Id,
+                    Message = $"Tài khoản nhân viên của bạn đã được tạo. Vai trò: {input.Role}.",
+                    CreatedAt = now,
+                    IsRead = false
+                });
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                TempData["Message"] = "Thêm nhân viên thành công.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                ModelState.AddModelError(string.Empty, "Không thể tạo nhân viên do dữ liệu không hợp lệ hoặc bị trùng.");
             }
 
-            // Nếu thất bại
-            ViewData["Areas"] = new SelectList(_context.Areas, "AreaId", "AreaName", employee.AreaId);
-            return View(employee);
+            await PopulateAreasDropDownAsync(input.AreaId);
+            return View(input);
         }
 
         // ==========================================
@@ -175,47 +235,132 @@ namespace BTLWebVanChuyen.Controllers
             var employee = await _context.Employees.Include(e => e.User).FirstOrDefaultAsync(e => e.Id == id);
             if (employee == null) return NotFound();
 
-            ViewData["Areas"] = new SelectList(_context.Areas, "AreaId", "AreaName", employee.AreaId);
+            await PopulateAreasDropDownAsync(employee.AreaId);
             return View(employee);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Employee employee, string role)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,AreaId,User")] Employee employee, string role)
         {
-            if (id != employee.Id) return NotFound();
+            if (id <= 0 || id != employee.Id) return NotFound();
+
+            ModelState.Remove("UserId");
+            ModelState.Remove("Area");
+            ModelState.Remove("User.Email");
+            ModelState.Remove("User.UserName");
+
+            if (!IsAllowedEmployeeRole(role))
+            {
+                ModelState.AddModelError("Role", "Vai trò không hợp lệ. Chỉ cho phép Dispatcher hoặc Shipper.");
+            }
+
+            if (!employee.AreaId.HasValue || !await _context.Areas.AnyAsync(a => a.AreaId == employee.AreaId.Value))
+            {
+                ModelState.AddModelError(nameof(employee.AreaId), "Khu vực quản lý không hợp lệ.");
+            }
+
+            var fullName = employee.User?.FullName?.Trim();
+            if (string.IsNullOrWhiteSpace(fullName))
+            {
+                ModelState.AddModelError("User.FullName", "Vui lòng nhập họ và tên.");
+            }
+            else if (fullName.Length > 100)
+            {
+                ModelState.AddModelError("User.FullName", "Họ và tên tối đa 100 ký tự.");
+            }
 
             var empDb = await _context.Employees.Include(e => e.User).FirstOrDefaultAsync(e => e.Id == id);
             if (empDb == null) return NotFound();
 
-            // Cập nhật thông tin Employee
-            empDb.Role = role == "Dispatcher" ? EmployeeRole.Dispatcher : EmployeeRole.Shipper;
-            empDb.AreaId = employee.AreaId;
-
-            // Cập nhật thông tin User (Chỉ FullName, không sửa Email/Password ở đây)
-            if (empDb.User != null && employee.User != null)
+            if (!ModelState.IsValid)
             {
-                empDb.User.FullName = employee.User.FullName;
+                employee.User ??= new ApplicationUser();
+                employee.User.Email = empDb.User?.Email;
+                if (IsAllowedEmployeeRole(role))
+                {
+                    employee.Role = role == "Dispatcher" ? EmployeeRole.Dispatcher : EmployeeRole.Shipper;
+                }
+                await PopulateAreasDropDownAsync(employee.AreaId);
+                return View(employee);
             }
 
-            // Cập nhật Role trong Identity (Nếu thay đổi)
-            // (Logic này phức tạp: cần remove role cũ, add role mới. Để đơn giản ta chỉ update DB Employee.Role
-            // Nếu cần chuẩn Identity, hãy uncomment đoạn dưới)
-            /*
-            if (empDb.User != null)
-            {
-                var currentRoles = await _userManager.GetRolesAsync(empDb.User);
-                await _userManager.RemoveFromRolesAsync(empDb.User, currentRoles);
-                await _userManager.AddToRoleAsync(empDb.User, role);
-            }
-            */
-
+            await using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                _context.Update(empDb);
+                empDb.Role = role == "Dispatcher" ? EmployeeRole.Dispatcher : EmployeeRole.Shipper;
+                empDb.AreaId = employee.AreaId;
+
+                if (empDb.User != null)
+                {
+                    empDb.User.FullName = fullName!;
+                    empDb.User.IsEmployee = true;
+                    empDb.User.IsCustomer = false;
+
+                    var updateUserResult = await _userManager.UpdateAsync(empDb.User);
+                    if (!updateUserResult.Succeeded)
+                    {
+                        await transaction.RollbackAsync();
+                        foreach (var error in updateUserResult.Errors)
+                        {
+                            ModelState.AddModelError(string.Empty, error.Description);
+                        }
+                        employee.User ??= new ApplicationUser();
+                        employee.User.Email = empDb.User.Email;
+                        await PopulateAreasDropDownAsync(employee.AreaId);
+                        return View(employee);
+                    }
+
+                    var currentRoles = await _userManager.GetRolesAsync(empDb.User);
+                    if (currentRoles.Count != 1 || !string.Equals(currentRoles[0], role, StringComparison.Ordinal))
+                    {
+                        if (currentRoles.Any())
+                        {
+                            var removeRolesResult = await _userManager.RemoveFromRolesAsync(empDb.User, currentRoles);
+                            if (!removeRolesResult.Succeeded)
+                            {
+                                await transaction.RollbackAsync();
+                                foreach (var error in removeRolesResult.Errors)
+                                {
+                                    ModelState.AddModelError(string.Empty, error.Description);
+                                }
+                                employee.User ??= new ApplicationUser();
+                                employee.User.Email = empDb.User.Email;
+                                await PopulateAreasDropDownAsync(employee.AreaId);
+                                return View(employee);
+                            }
+                        }
+
+                        var addRoleResult = await _userManager.AddToRoleAsync(empDb.User, role);
+                        if (!addRoleResult.Succeeded)
+                        {
+                            await transaction.RollbackAsync();
+                            foreach (var error in addRoleResult.Errors)
+                            {
+                                ModelState.AddModelError(string.Empty, error.Description);
+                            }
+                            employee.User ??= new ApplicationUser();
+                            employee.User.Email = empDb.User.Email;
+                            await PopulateAreasDropDownAsync(employee.AreaId);
+                            return View(employee);
+                        }
+
+                        var stampResult = await _userManager.UpdateSecurityStampAsync(empDb.User);
+                        if (!stampResult.Succeeded)
+                        {
+                            await transaction.RollbackAsync();
+                            ModelState.AddModelError(string.Empty, "Không thể cập nhật phiên đăng nhập của nhân viên.");
+                            employee.User ??= new ApplicationUser();
+                            employee.User.Email = empDb.User.Email;
+                            await PopulateAreasDropDownAsync(employee.AreaId);
+                            return View(employee);
+                        }
+                    }
+                }
+
                 await _context.SaveChangesAsync();
-                
-                // Thông báo cho admin
+
+                var now = DateTime.Now;
                 var adminUsers = await _userManager.GetUsersInRoleAsync("Admin");
                 foreach (var admin in adminUsers)
                 {
@@ -223,34 +368,47 @@ namespace BTLWebVanChuyen.Controllers
                     {
                         UserId = admin.Id,
                         Message = $"Thông tin nhân viên '{empDb.User?.FullName}' đã được cập nhật.",
-                        CreatedAt = DateTime.Now,
+                        CreatedAt = now,
                         IsRead = false
                     });
                 }
-                
-                // Thông báo cho nhân viên bị ảnh hưởng
-                if (empDb.UserId != null)
+
+                if (!string.IsNullOrEmpty(empDb.UserId))
                 {
                     _context.Notifications.Add(new Notification
                     {
                         UserId = empDb.UserId,
-                        Message = $"Thông tin tài khoản của bạn đã được cập nhật bởi quản trị viên.",
-                        CreatedAt = DateTime.Now,
+                        Message = "Thông tin tài khoản của bạn đã được cập nhật bởi quản trị viên.",
+                        CreatedAt = now,
                         IsRead = false
                     });
                 }
-                
+
                 await _context.SaveChangesAsync();
-                
+                await transaction.CommitAsync();
+
                 TempData["Message"] = "Cập nhật thành công.";
+                return RedirectToAction(nameof(Index));
             }
             catch (DbUpdateConcurrencyException)
             {
-                if (!_context.Employees.Any(e => e.Id == id)) return NotFound();
-                else throw;
+                await transaction.RollbackAsync();
+                if (!await _context.Employees.AnyAsync(e => e.Id == id))
+                {
+                    return NotFound();
+                }
+                ModelState.AddModelError(string.Empty, "Thông tin nhân viên vừa được cập nhật bởi người khác. Vui lòng thử lại.");
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                ModelState.AddModelError(string.Empty, "Không thể cập nhật thông tin nhân viên.");
             }
 
-            return RedirectToAction(nameof(Index));
+            employee.User ??= new ApplicationUser();
+            employee.User.Email = empDb.User?.Email;
+            await PopulateAreasDropDownAsync(employee.AreaId);
+            return View(employee);
         }
 
         // ==========================================
@@ -259,7 +417,10 @@ namespace BTLWebVanChuyen.Controllers
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
-            var employee = await _context.Employees.Include(e => e.User).FirstOrDefaultAsync(e => e.Id == id);
+            var employee = await _context.Employees
+                .Include(e => e.User)
+                .Include(e => e.Area)
+                .FirstOrDefaultAsync(e => e.Id == id);
             if (employee == null) return NotFound();
             return View(employee);
         }
@@ -268,10 +429,11 @@ namespace BTLWebVanChuyen.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var emp = await _context.Employees.FindAsync(id);
+            var emp = await _context.Employees
+                .Include(e => e.User)
+                .FirstOrDefaultAsync(e => e.Id == id);
             if (emp == null) return NotFound();
 
-            // Check ràng buộc dữ liệu (Đơn hàng)
             bool hasOrders = await _context.Orders.AnyAsync(o => o.DispatcherId == id || o.ShipperId == id);
             if (hasOrders)
             {
@@ -279,42 +441,78 @@ namespace BTLWebVanChuyen.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            bool hasShipmentBatches = await _context.ShipmentBatches.AnyAsync(b => b.ShipperId == id);
+            if (hasShipmentBatches)
+            {
+                TempData["Error"] = "Không thể xóa nhân viên này vì đang phụ trách lô hàng.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var wallet = await _context.Wallets.FirstOrDefaultAsync(w => w.UserId == emp.UserId);
+            if (wallet != null && wallet.Balance != 0)
+            {
+                TempData["Error"] = "Không thể xóa nhân viên này vì số dư ví vẫn khác 0.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (wallet != null && await _context.WalletTransactions.AnyAsync(wt => wt.WalletId == wallet.Id))
+            {
+                TempData["Error"] = "Không thể xóa nhân viên này vì đã phát sinh lịch sử giao dịch ví.";
+                return RedirectToAction(nameof(Index));
+            }
+
             var employeeName = emp.User?.FullName ?? "Nhân viên";
             var employeeUserId = emp.UserId;
-            
-            // Thông báo cho nhân viên trước khi xóa
-            _context.Notifications.Add(new Notification
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                UserId = employeeUserId,
-                Message = $"Tài khoản nhân viên của bạn đã bị xóa khỏi hệ thống bởi quản trị viên.",
-                CreatedAt = DateTime.Now,
-                IsRead = false
-            });
-            
-            // Thông báo cho admin
-            var adminUsers = await _userManager.GetUsersInRoleAsync("Admin");
-            foreach (var admin in adminUsers)
-            {
-                _context.Notifications.Add(new Notification
+                if (wallet != null)
                 {
-                    UserId = admin.Id,
-                    Message = $"Nhân viên '{employeeName}' đã bị xóa khỏi hệ thống.",
-                    CreatedAt = DateTime.Now,
-                    IsRead = false
-                });
+                    _context.Wallets.Remove(wallet);
+                    await _context.SaveChangesAsync();
+                }
+
+                var now = DateTime.Now;
+                var adminUsers = await _userManager.GetUsersInRoleAsync("Admin");
+                foreach (var admin in adminUsers.Where(a => a.Id != employeeUserId))
+                {
+                    _context.Notifications.Add(new Notification
+                    {
+                        UserId = admin.Id,
+                        Message = $"Nhân viên '{employeeName}' đã bị xóa khỏi hệ thống.",
+                        CreatedAt = now,
+                        IsRead = false
+                    });
+                }
+
+                await _context.SaveChangesAsync();
+
+                if (emp.User != null)
+                {
+                    var deleteUserResult = await _userManager.DeleteAsync(emp.User);
+                    if (!deleteUserResult.Succeeded)
+                    {
+                        await transaction.RollbackAsync();
+                        TempData["Error"] = "Không thể xóa tài khoản nhân viên.";
+                        return RedirectToAction(nameof(Index));
+                    }
+                }
+                else
+                {
+                    _context.Employees.Remove(emp);
+                    await _context.SaveChangesAsync();
+                }
+
+                await transaction.CommitAsync();
+                TempData["Message"] = "Xóa nhân viên thành công.";
             }
-            
-            await _context.SaveChangesAsync();
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                TempData["Error"] = "Không thể xóa nhân viên do đang có dữ liệu liên quan.";
+            }
 
-            // Xóa tài khoản Identity
-            var user = await _userManager.FindByIdAsync(emp.UserId);
-            if (user != null) await _userManager.DeleteAsync(user);
-
-            // Xóa Employee
-            _context.Employees.Remove(emp);
-            await _context.SaveChangesAsync();
-
-            TempData["Message"] = "Xóa nhân viên thành công.";
             return RedirectToAction(nameof(Index));
         }
     }

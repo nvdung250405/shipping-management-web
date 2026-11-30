@@ -43,6 +43,7 @@
                                 <!option value="Dispatcher" @(Model.Role == EmployeeRole.Dispatcher ? "selected" : "")>Nhân viên điều phối</!option>
                                 <!option value="Shipper" @(Model.Role == EmployeeRole.Shipper ? "selected" : "")>Nhân viên giao hàng</!option>
                             </select>
+                            <span class="text-danger small">@Html.ValidationMessage("Role")</span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-uppercase text-secondary">Khu vực quản lý</label>

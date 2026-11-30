@@ -16,9 +16,8 @@
 
             <div class="card-body p-4">
                 <form asp-action="Create" method="post">
-                    <div asp-validation-summary="All" class="alert alert-danger border-0 rounded-3 shadow-sm mb-4" style="display:none"></div>
+                    <div asp-validation-summary="All" class="text-danger mb-3 small"></div>
 
-                    <!-- Thêm hidden field để lưu tổng giá -->
                     <input type="hidden" asp-for="Order.TotalPrice" id="TotalPriceHidden" />
 
                     <h5 class="text-primary fw-bold mb-3 border-bottom pb-2">1. Thông tin Vận chuyển</h5>
@@ -27,11 +26,13 @@
                             <label class="form-label fw-bold text-secondary small text-uppercase">Khu vực lấy</label>
                             <select asp-for="Order.PickupAreaId" class="form-select bg-light border-0" id="PickupAreaId" style="height: 50px;"
                                     asp-items="@(new SelectList(Model.pickupAreas, "AreaId", "AreaName"))"></select>
+                            <span asp-validation-for="Order.PickupAreaId" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Khu vực giao</label>
                             <select asp-for="Order.DeliveryAreaId" class="form-select bg-light border-0" id="DeliveryAreaId" style="height: 50px;"
                                     asp-items="@(new SelectList(Model.deliveryAreas, "AreaId", "AreaName"))"></select>
+                            <span asp-validation-for="Order.DeliveryAreaId" class="text-danger small"></span>
                         </div>
                     </div>
 
@@ -41,8 +42,6 @@
                             <input asp-for="Order.PickupAddress" id="txtOrigin" class="form-control bg-light border-0"
                                    placeholder="Gõ địa chỉ (VD: Đại học Giao Thông Vận Tải...)" style="height: 50px;"
                                    list="suggestOrigin"
-                                   oninput="handleInput(this, 'suggestOrigin')"
-                                   onchange="autoCalculate()"
                                    autocomplete="off" />
 
                             <datalist id="suggestOrigin"></datalist>
@@ -51,6 +50,7 @@
                                 <i class="fa-solid fa-circle-notch fa-spin"></i>
                             </span>
                         </div>
+                        <span asp-validation-for="Order.PickupAddress" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-4">
@@ -59,8 +59,6 @@
                             <input asp-for="Order.DeliveryAddress" id="txtDestination" class="form-control bg-light border-0"
                                    placeholder="Gõ địa chỉ (VD: Hồ Gươm...)" style="height: 50px;"
                                    list="suggestDest"
-                                   oninput="handleInput(this, 'suggestDest')"
-                                   onchange="autoCalculate()"
                                    autocomplete="off" />
 
                             <datalist id="suggestDest"></datalist>
@@ -69,6 +67,7 @@
                                 <i class="fa-solid fa-circle-notch fa-spin"></i>
                             </span>
                         </div>
+                        <span asp-validation-for="Order.DeliveryAddress" class="text-danger small"></span>
                     </div>
 
                     <div class="row g-3 mb-3">
@@ -81,11 +80,13 @@
                                 </span>
                             </div>
                             <small id="mapStatus" class="text-muted fst-italic" style="font-size: 12px;">Nhập đủ 2 địa chỉ để tự tính km</small>
+                            <div><span asp-validation-for="Order.DistanceKm" class="text-danger small"></span></div>
                         </div>
 
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Trọng lượng (kg)</label>
-                            <input asp-for="Order.WeightKg" class="form-control bg-light border-0" id="WeightKg" type="number" step="0.1" min="0" style="height: 50px;" />
+                            <input asp-for="Order.WeightKg" class="form-control bg-light border-0" id="WeightKg" type="number" step="0.1" min="0.01" style="height: 50px;" />
+                            <span asp-validation-for="Order.WeightKg" class="text-danger small"></span>
                         </div>
                     </div>
 
@@ -93,26 +94,30 @@
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Tên người nhận</label>
                             <input asp-for="Order.ReceiverName" class="form-control bg-light border-0" style="height: 50px;" />
+                            <span asp-validation-for="Order.ReceiverName" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">SĐT người nhận</label>
                             <input asp-for="Order.ReceiverPhone" class="form-control bg-light border-0" style="height: 50px;" />
+                            <span asp-validation-for="Order.ReceiverPhone" class="text-danger small"></span>
                         </div>
                     </div>
 
-                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2">3. Thanh toán</h5>
+                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2">2. Thanh toán</h5>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Người trả cước</label>
                             <select asp-for="Payer" class="form-select bg-light border-0" id="PayerSelect" style="height: 50px;"
                                     asp-items="Html.GetEnumSelectList<PayerType>()"></select>
+                            <span asp-validation-for="Payer" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Hình thức thanh toán</label>
                             <select asp-for="PaymentMethod" class="form-select bg-light border-0" id="PaymentMethod" style="height: 50px;">
                                 <option value="COD">Thanh toán khi nhận hàng (COD)</option>
-                                <option value="Online">Thanh toán Online (VNPay)</option>
+                                <option value="Online">Thanh toán Online (Ví điện tử)</option>
                             </select>
+                            <span asp-validation-for="PaymentMethod" class="text-danger small"></span>
                         </div>
                     </div>
 
@@ -143,10 +148,9 @@
         const elDist = document.getElementById('DistanceKm');
         const elWeight = document.getElementById('WeightKg');
 
-        const elPriceDisplay = document.getElementById("TotalPriceDisplay"); // Hiển thị
-        const elPriceHidden = document.getElementById("TotalPriceHidden");   // Hidden field
+        const elPriceDisplay = document.getElementById("TotalPriceDisplay");
+        const elPriceHidden = document.getElementById("TotalPriceHidden");
         const elStatus = document.getElementById('mapStatus');
-
 
         const elPickupArea = document.getElementById("PickupAreaId");
         const elDeliveryArea = document.getElementById("DeliveryAreaId");
@@ -157,13 +161,14 @@
         // --- SỰ KIỆN ---
         elPickupArea.addEventListener("change", validateAndCalculate);
         elDeliveryArea.addEventListener("change", validateAndCalculate);
-        elWeight.addEventListener("input", () => { if(elWeight.value<0) elWeight.value=0; calculateTotal(); });
+        elWeight.addEventListener("input", () => { if (elWeight.value < 0) elWeight.value = 0; calculateTotal(); });
         elOrigin.addEventListener("input", () => handleInput(elOrigin, 'suggestOrigin'));
         elDest.addEventListener("input", () => handleInput(elDest, 'suggestDest'));
         elOrigin.addEventListener("change", () => ensureCoordinates(elOrigin));
         elDest.addEventListener("change", () => ensureCoordinates(elDest));
         payerSelect.addEventListener('change', updatePaymentOptions);
         updatePaymentOptions();
+        calculateTotal();
 
         // --- FUNCTIONS ---
         function handleInput(inputElement, listId) {
@@ -171,7 +176,7 @@
             if (!keyword) { resetState(inputElement); return; }
 
             const listOptions = document.getElementById(listId).options;
-            for (let i=0; i<listOptions.length; i++) {
+            for (let i = 0; i < listOptions.length; i++) {
                 if (keyword === listOptions[i].value) {
                     inputElement.dataset.lat = listOptions[i].getAttribute('data-lat');
                     inputElement.dataset.lon = listOptions[i].getAttribute('data-lon');
@@ -219,13 +224,13 @@
 
             if (!checkAreaMatch(originVal, pickupAreaName)) {
                 alert(`❌ SAI KHU VỰC! Địa chỉ lấy: "${originVal}" không thuộc khu vực: "${pickupAreaName}"`);
-                elOrigin.value=""; elOrigin.removeAttribute('data-lat'); elOrigin.focus();
+                elOrigin.value = ""; elOrigin.removeAttribute('data-lat'); elOrigin.focus();
                 resetUIError("Địa chỉ Lấy sai khu vực. Đã xóa."); return;
             }
 
             if (!checkAreaMatch(destVal, deliveryAreaName)) {
                 alert(`❌ SAI KHU VỰC! Địa chỉ giao: "${destVal}" không thuộc khu vực: "${deliveryAreaName}"`);
-                elDest.value=""; elDest.removeAttribute('data-lat'); elDest.focus();
+                elDest.value = ""; elDest.removeAttribute('data-lat'); elDest.focus();
                 resetUIError("Địa chỉ Giao sai khu vực. Đã xóa."); return;
             }
 
@@ -254,7 +259,7 @@
                     elStatus.className = "text-success fw-bold";
                     calculateTotal();
                 }
-            } catch(err) {
+            } catch (err) {
                 let km = getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2).toFixed(1);
                 elDist.value = km;
                 elStatus.innerText = `⚠️ Ước tính: ${km} km`;
@@ -263,7 +268,7 @@
             }
         }
 
-            function calculateTotal() {
+        function calculateTotal() {
             const pickupId = parseInt(elPickupArea.value);
             const deliveryId = parseInt(elDeliveryArea.value);
             const distance = parseFloat(elDist.value) || 0;
@@ -284,51 +289,37 @@
                 return;
             }
 
-            const isInterArea = pickupId !== deliveryId;
+            const factor = (pickupId === deliveryId) ? 0.20 : 0.50;
+            const rawTotal = delivery.BasePrice + distance * delivery.PricePerKm + weight * delivery.WeightPrice;
+            const scaled = Math.round(rawTotal * factor * 100) / 100;
+            const total = Math.ceil(scaled / 1000) * 1000;
 
-            // --- Các hệ số chuẩn giảm mạnh ---
-            const LOCAL_FACTOR = 0.2;   // nội khu giảm còn 20%
-            const LONG_DISTANCE_FACTOR = 0.5; // liên tỉnh giảm còn 50%
-
-            let total = delivery.BasePrice + distance * delivery.PricePerKm + weight * delivery.WeightPrice;
-
-            if (!isInterArea) {
-                total *= LOCAL_FACTOR; // nội khu giảm mạnh
-            } else {
-                total *= LONG_DISTANCE_FACTOR; // liên tỉnh giảm một nửa
-            }
-
-            // Làm tròn lên nghìn đồng
-            total = Math.ceil(total / 1000) * 1000;
-
-            // Cập nhật cả display và hidden field
             elPriceDisplay.value = total.toLocaleString() + " VNĐ";
             elPriceHidden.value = total.toString();
         }
 
-
         function checkAreaMatch(fullAddress, areaName) {
-            if(!fullAddress) return false;
+            if (!fullAddress) return false;
             const cleanFull = removeVietnameseTones(fullAddress).toLowerCase();
             const cleanArea = removeVietnameseTones(areaName).toLowerCase();
             return cleanFull.includes(cleanArea);
         }
 
         function removeVietnameseTones(str) {
-            str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g,"a");
-            str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g,"e");
-            str = str.replace(/ì|í|ị|ỉ|ĩ/g,"i");
-            str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g,"o");
-            str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g,"u");
-            str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g,"y");
-            str = str.replace(/đ/g,"d");
-            str = str.replace(/À|Á|Ạ|Ả|Ã|Â|Ầ|Ấ|Ậ|Ẩ|Ẫ|Ă|Ằ|Ắ|Ặ|Ẳ|Ẵ/g,"A");
-            str = str.replace(/È|É|Ẹ|Ẻ|Ẽ|Ê|Ề|Ế|Ệ|Ể|Ễ/g,"E");
-            str = str.replace(/Ì|Í|Ị|Ỉ|Ĩ/g,"I");
-            str = str.replace(/Ò|Ó|Ọ|Ỏ|Õ|Ô|Ồ|Ố|Ộ|Ổ|Ỗ|Ơ|Ờ|Ớ|Ợ|Ở|Ỡ/g,"O");
-            str = str.replace(/Ù|Ú|Ụ|Ủ|Ũ|Ư|Ừ|Ứ|Ự|Ử|Ữ/g,"U");
-            str = str.replace(/Ỳ|Ý|Ỵ|Ỷ|Ỹ/g,"Y");
-            str = str.replace(/Đ/g,"D");
+            str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, "a");
+            str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, "e");
+            str = str.replace(/ì|í|ị|ỉ|ĩ/g, "i");
+            str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, "o");
+            str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, "u");
+            str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, "y");
+            str = str.replace(/đ/g, "d");
+            str = str.replace(/À|Á|Ạ|Ả|Ã|Â|Ầ|Ấ|Ậ|Ẩ|Ẫ|Ă|Ằ|Ắ|Ặ|Ẳ|Ẵ/g, "A");
+            str = str.replace(/È|É|Ẹ|Ẻ|Ẽ|Ê|Ề|Ế|Ệ|Ể|Ễ/g, "E");
+            str = str.replace(/Ì|Í|Ị|Ỉ|Ĩ/g, "I");
+            str = str.replace(/Ò|Ó|Ọ|Ỏ|Õ|Ô|Ồ|Ố|Ộ|Ổ|Ỗ|Ơ|Ờ|Ớ|Ợ|Ở|Ỡ/g, "O");
+            str = str.replace(/Ù|Ú|Ụ|Ủ|Ũ|Ư|Ừ|Ứ|Ự|Ử|Ữ/g, "U");
+            str = str.replace(/Ỳ|Ý|Ỵ|Ỷ|Ỹ/g, "Y");
+            str = str.replace(/Đ/g, "D");
             return str;
         }
 
@@ -341,11 +332,12 @@
             elDist.value = "";
             elStatus.innerText = "❌ " + msg;
             elStatus.className = "text-danger fw-bold";
-            elPrice.value = "0 VNĐ";
+            elPriceDisplay.value = "0 VNĐ";
+            elPriceHidden.value = "0";
         }
 
         function resetState(inputElement) {
-            if(inputElement) { inputElement.removeAttribute('data-lat'); inputElement.removeAttribute('data-lon'); }
+            if (inputElement) { inputElement.removeAttribute('data-lat'); inputElement.removeAttribute('data-lon'); }
             elDist.value = "";
             elStatus.innerText = "Đang chờ nhập liệu...";
             elStatus.className = "text-muted fst-italic";
@@ -366,7 +358,7 @@
                     option.setAttribute('data-lon', item.lon);
                     dataList.appendChild(option);
                 });
-            } catch (e) { } finally { inputElement.style.backgroundImage="none"; }
+            } catch (e) { } finally { inputElement.style.backgroundImage = "none"; }
         }
 
         async function getCoordsNominatim(address) {
@@ -374,24 +366,28 @@
                 const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&countrycodes=vn&limit=1`;
                 const res = await fetch(url);
                 const data = await res.json();
-                if(data && data.length>0) return { lat:data[0].lat, lon:data[0].lon };
-            } catch(e){}
+                if (data && data.length > 0) return { lat: data[0].lat, lon: data[0].lon };
+            } catch (e) { }
             return null;
         }
 
         function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
-            var R=6371;
-            var dLat=deg2rad(lat2-lat1);
-            var dLon=deg2rad(lon2-lon1);
-            var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(deg2rad(lat1))*Math.cos(deg2rad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2);
-            var c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-            return R*c;
+            var R = 6371;
+            var dLat = deg2rad(lat2 - lat1);
+            var dLon = deg2rad(lon2 - lon1);
+            var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
         }
-        function deg2rad(deg){ return deg*(Math.PI/180); }
+        function deg2rad(deg) { return deg * (Math.PI / 180); }
 
         function updatePaymentOptions() {
-            if(payerSelect.value==='2'){ paymentMethodSelect.value='COD'; paymentMethodSelect.setAttribute('disabled','disabled'); }
-            else { paymentMethodSelect.removeAttribute('disabled'); }
+            if (payerSelect.value === '2') {
+                paymentMethodSelect.value = 'COD';
+                paymentMethodSelect.setAttribute('disabled', 'disabled');
+            } else {
+                paymentMethodSelect.removeAttribute('disabled');
+            }
         }
     </script>
 

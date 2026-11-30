@@ -5,13 +5,11 @@
 @inject BTLWebVanChuyen.Data.ApplicationDbContext DbContext
 
 @{
-    // LOGIC GỐC: GIỮ NGUYÊN
     var isAuthenticated = SignInManager.IsSignedIn(User);
     var userName = User?.Identity?.Name ?? "";
     var title = ViewData["Title"]?.ToString() ?? "BTLWebVanChuyen";
     var unreadNotifications = 0;
 
-    // Lấy số lượng thông báo chưa đọc cho người dùng đã đăng nhập
     if (isAuthenticated)
     {
         var userId = User!.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -20,6 +18,30 @@
             unreadNotifications = DbContext.Notifications.Count(n => n.UserId == userId && !n.IsRead);
         }
     }
+
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    bool IsController(params string[] controllers) =>
+        controllers.Any(c => string.Equals(currentController, c, StringComparison.OrdinalIgnoreCase));
+
+    bool IsRoute(string controller, params string[] actions) =>
+        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) &&
+        actions.Any(a => string.Equals(currentAction, a, StringComparison.OrdinalIgnoreCase));
+
+    var isHomeActive = IsRoute("Home", "Index");
+    var isAdminOrderActive = IsController("Order") && !IsRoute("Order", "Tracking", "PublicDetails", "Create", "MyOrders");
+    var isBatchActive = IsController("ShipmentBatch");
+    var isAdminMenuActive = IsController("Employee", "Customer", "Area", "Warehouse", "Price");
+    var isReportActive = IsController("Report");
+    var isCreateOrderActive = IsRoute("Order", "Create");
+    var isMyOrdersActive = IsRoute("Order", "MyOrders");
+    var isPriceActive = IsController("Price");
+    var isShipperOrderActive = IsController("Order") && !IsRoute("Order", "Tracking", "PublicDetails");
+    var isTrackingActive = IsRoute("Order", "Tracking", "PublicDetails");
+
+    var tempMessage = TempData["Message"]?.ToString();
+    var tempError = TempData["Error"]?.ToString();
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -28,8 +50,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@title - Dịch vụ Vận Chuyển</title>
 
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
 
@@ -37,7 +59,6 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 
     <style>
-        /* Tùy chỉnh đè lên site.css để khớp với template FASTER */
         body {
             font-family: 'Poppins', sans-serif;
         }
@@ -59,43 +80,37 @@
             color: #f8f9fa;
             font-size: 0.85rem;
         }
-        /* Màu Dark của Template */
 
         .navbar-nav .dropdown-toggle::after {
-            content: none !important; /* Xóa nội dung mũi tên */
+            content: none !important;
             display: none !important;
         }
 
-        /* Trạng thái ẩn/chuẩn bị hiện ra */
         .reveal-item {
             opacity: 0;
-            transform: translateY(20px); /* Dịch chuyển từ dưới lên 20px */
-            transition: opacity 0.8s ease-out, transform 0.8s ease-out; /* Chuyển đổi mượt mà */
-            will-change: opacity, transform; /* Tăng hiệu năng */
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+            will-change: opacity, transform;
         }
 
-            /* Trạng thái đã hiện ra (khi class 'revealed' được thêm vào bằng JS) */
-            .reveal-item.revealed {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        .reveal-item.revealed {
+            opacity: 1;
+            transform: translateY(0);
+        }
     </style>
 </head>
 <body>
     <div class="container-fluid topbar py-2 px-lg-5 d-none d-lg-block">
-        <div class="row">
+        <div class="row align-items-center">
             <div class="col-md-6 text-center text-lg-start mb-2 mb-lg-0">
                 <div class="d-inline-flex align-items-center">
-                    <small class="me-3"><i class="fa fa-phone-alt me-2"></i>+84 123 456 789</small>
-                    <small class="me-3"><i class="fa fa-envelope me-2"></i>lienhe@vanchuyen.com</small>
+                    <small class="me-3"><i class="fa fa-phone-alt me-2"></i>+84 24 3888 6868</small>
+                    <small class="me-3"><i class="fa fa-envelope me-2"></i>hotro@fastership.vn</small>
                 </div>
             </div>
             <div class="col-md-6 text-center text-lg-end">
-                <div class="d-inline-flex align-items-center">
-                    <a class="text-white px-2" href="#"><i class="fab fa-facebook-f"></i></a>
-                    <a class="text-white px-2" href="#"><i class="fab fa-twitter"></i></a>
-                    <a class="text-white px-2" href="#"><i class="fab fa-linkedin-in"></i></a>
-                    <a class="text-white px-2" href="#"><i class="fab fa-instagram"></i></a>
+                <div class="d-inline-flex align-items-center text-white-50">
+                    <small><i class="fa-regular fa-clock me-2"></i>Hỗ trợ 24/7 &bull; Giao nhận toàn quốc</small>
                 </div>
             </div>
         </div>
@@ -103,37 +118,34 @@
     <header>
         <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm py-3 px-lg-5 sticky-top">
             <div class="container-fluid">
-                @* LOGO *@
                 <a class="navbar-brand fs-2 text-primary" asp-area="" asp-controller="Home" asp-action="Index">
                     <i class="fa-solid fa-truck-fast me-2"></i>FASTER<span class="text-dark">SHIP</span>
                 </a>
 
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Mở menu điều hướng">
                     <span class="navbar-toggler-icon"></span>
                 </button>
 
                 <div class="collapse navbar-collapse" id="navbarCollapse">
-                    @* LEFT SIDE MENU - Menu Chính *@
                     <ul class="navbar-nav ms-auto mb-2 mb-lg-0 py-0">
                         <li class="nav-item">
-                            <a class="nav-link text-dark active" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                            <a class="nav-link @(isHomeActive ? "active text-primary" : "text-dark")" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
 
-                        @* LOGIC GỐC: KHÔNG THAY ĐỔI *@
                         @if (User!.IsInRole("Admin") || User.IsInRole("Dispatcher"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Order" asp-action="Index">Quản lý Đơn</a>
+                                <a class="nav-link @(isAdminOrderActive ? "active text-primary" : "text-dark")" asp-controller="Order" asp-action="Index">Quản lý Đơn</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="ShipmentBatch" asp-action="Index">Quản lý lô</a>
+                                <a class="nav-link @(isBatchActive ? "active text-primary" : "text-dark")" asp-controller="ShipmentBatch" asp-action="Index">Quản lý lô</a>
                             </li>
 
                             @if (User.IsInRole("Admin"))
                             {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle text-dark" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown">Admin</a>
-                                    <ul class="dropdown-menu shadow-sm border-0 m-0">
+                                    <a class="nav-link dropdown-toggle @(isAdminMenuActive ? "active text-primary" : "text-dark")" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">Admin</a>
+                                    <ul class="dropdown-menu shadow-sm border-0 m-0" aria-labelledby="adminDropdown">
                                         <li><a class="dropdown-item" asp-controller="Employee" asp-action="Index">Nhân viên</a></li>
                                         <li><a class="dropdown-item" asp-controller="Customer" asp-action="Index">Khách hàng</a></li>
                                         <li><a class="dropdown-item" asp-controller="Area" asp-action="Index">Khu vực</a></li>
@@ -143,8 +155,8 @@
                                 </li>
 
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle text-dark" href="#" id="reportDropdown" role="button" data-bs-toggle="dropdown">Báo cáo</a>
-                                    <ul class="dropdown-menu shadow-sm border-0 m-0">
+                                    <a class="nav-link dropdown-toggle @(isReportActive ? "active text-primary" : "text-dark")" href="#" id="reportDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">Báo cáo</a>
+                                    <ul class="dropdown-menu shadow-sm border-0 m-0" aria-labelledby="reportDropdown">
                                         <li><a class="dropdown-item" asp-controller="Report" asp-action="DailyReport">Theo ngày</a></li>
                                         <li><a class="dropdown-item" asp-controller="Report" asp-action="AreaReport">Theo khu vực</a></li>
                                         <li><a class="dropdown-item" asp-controller="Report" asp-action="SummaryReport">Tổng hợp</a></li>
@@ -153,30 +165,35 @@
                             }
                         }
 
-                        @* Khách hàng *@
                         @if (User.IsInRole("Customer"))
                         {
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Order" asp-action="Create">Tạo đơn</a></li>
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Order" asp-action="MyOrders">Đơn của tôi</a></li>
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Price" asp-action="Index">Bảng giá</a></li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isCreateOrderActive ? "active text-primary" : "text-dark")" asp-controller="Order" asp-action="Create">Tạo đơn</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isMyOrdersActive ? "active text-primary" : "text-dark")" asp-controller="Order" asp-action="MyOrders">Đơn của tôi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isPriceActive ? "active text-primary" : "text-dark")" asp-controller="Price" asp-action="Index">Bảng giá</a>
+                            </li>
                         }
 
-                        @* Shipper *@
                         @if (User.IsInRole("Shipper"))
                         {
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Order" asp-action="Index">Giao hàng</a></li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isShipperOrderActive ? "active text-primary" : "text-dark")" asp-controller="Order" asp-action="Index">Giao hàng</a>
+                            </li>
                         }
 
-                        @* Menu chung *@
-                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Order" asp-action="Tracking">Tra cứu</a></li>
+                        <li class="nav-item">
+                            <a class="nav-link @(isTrackingActive ? "active text-primary" : "text-dark")" asp-controller="Order" asp-action="Tracking">Tra cứu</a>
+                        </li>
                     </ul>
 
-                    @* RIGHT SIDE - Auth Button *@
-                    <div class="ms-lg-4 d-flex align-items-center gap-3">
+                    <div class="ms-lg-4 d-flex flex-wrap align-items-center gap-2 mt-2 mt-lg-0">
                         @if (isAuthenticated)
                         {
-                            @* Icon thông báo *@
-                            <a asp-controller="Notification" asp-action="Index" class="btn btn-outline-secondary position-relative me-2">
+                            <a asp-controller="Notification" asp-action="Index" class="btn btn-outline-secondary position-relative me-1" aria-label="Thông báo">
                                 <i class="fa-solid fa-bell"></i>
                                 @if (unreadNotifications > 0)
                                 {
@@ -187,35 +204,38 @@
                             </a>
 
                             <div class="dropdown">
-                                <button class="btn btn-primary py-2 px-4 d-flex align-items-center dropdown-toggle" type="button" id="userMenu" data-bs-toggle="dropdown">
+                                <button class="btn btn-primary py-2 px-3 d-flex align-items-center dropdown-toggle" type="button" id="userMenu" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i class="fa-solid fa-user me-2"></i> @userName
                                 </button>
-                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
-                                    <li>
-                                        <form asp-action="Logout" asp-controller="Auth" method="post">
-                                            <button type="submit" class="dropdown-item text-danger"><i class="fa-solid fa-power-off me-2"></i> Đăng xuất</button>
-                                        </form>
-                                        @if (User.IsInRole("Customer"))
-                                        {
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" aria-labelledby="userMenu">
+                                    @if (User.IsInRole("Customer"))
+                                    {
+                                        <li>
                                             <a class="dropdown-item text-dark" asp-controller="Customer" asp-action="Info">
                                                 <i class="fa-solid fa-user me-2"></i> Tài khoản
                                             </a>
-                                        }
+                                        </li>
+                                    }
+                                    <li>
                                         <a class="dropdown-item text-dark" asp-controller="Wallet" asp-action="Index">
                                             <i class="fa-solid fa-wallet me-2 text-warning"></i> Ví tiền
                                         </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-action="Logout" asp-controller="Auth" method="post" class="m-0">
+                                            <button type="submit" class="dropdown-item text-danger">
+                                                <i class="fa-solid fa-power-off me-2"></i> Đăng xuất
+                                            </button>
+                                        </form>
                                     </li>
                                 </ul>
                             </div>
                         }
                         else
                         {
-                            <a class="btn btn-primary py-2 px-4 d-none d-lg-block" asp-controller="Auth" asp-action="Login">Đăng nhập</a>
-                            @* Hiển thị trên mobile *@
-                            <div class="d-lg-none mt-2">
-                                <a class="btn btn-outline-primary w-100 mb-2" asp-controller="Auth" asp-action="Login">Đăng nhập</a>
-                                <a class="btn btn-primary w-100" asp-controller="Auth" asp-action="Register">Đăng ký</a>
-                            </div>
+                            <a class="btn btn-outline-primary py-2 px-3" asp-controller="Auth" asp-action="Login">Đăng nhập</a>
+                            <a class="btn btn-primary py-2 px-3" asp-controller="Auth" asp-action="Register">Đăng ký</a>
                         }
                     </div>
                 </div>
@@ -224,18 +244,27 @@
     </header>
 
     <div class="container-fluid p-0">
-        @* Dùng container-fluid p-0 để các section con (banner) có thể full-width *@
         <main role="main">
-            @* Logic thông báo giữ nguyên *@
-            @if (!string.IsNullOrEmpty(ViewBag.Message))
+            @if (!string.IsNullOrEmpty(tempMessage))
             {
-                <div class="container mt-4 reveal-item">
-                    <div class="alert alert-info shadow-sm border-0" role="alert"><i class="fa-solid fa-bell me-2"></i> @ViewBag.Message</div>
+                <div class="container mt-4">
+                    <div class="alert alert-success alert-dismissible fade show shadow-sm border-0" role="alert">
+                        <i class="fa-solid fa-circle-check me-2"></i> @tempMessage
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(tempError))
+            {
+                <div class="container mt-4">
+                    <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0" role="alert">
+                        <i class="fa-solid fa-circle-exclamation me-2"></i> @tempError
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
                 </div>
             }
 
-            @* Nội dung chính *@
-            <div class="container py-5 reveal-item">
+            <div class="container py-5">
                 @RenderBody()
             </div>
         </main>
@@ -246,12 +275,8 @@
             <div class="row g-5">
                 <div class="col-lg-4 col-md-6">
                     <h3 class="text-primary mb-4">FASTER<span class="text-white">SHIP</span></h3>
-                    <p class="text-white-50">Dịch vụ vận chuyển hàng hóa nhanh chóng, an toàn và tiết kiệm chi phí hàng đầu Việt Nam.</p>
-                    <div class="d-flex pt-2">
-                        <a class="btn btn-outline-light btn-social me-2 rounded-circle" href="#"><i class="fab fa-twitter"></i></a>
-                        <a class="btn btn-outline-light btn-social me-2 rounded-circle" href="#"><i class="fab fa-facebook-f"></i></a>
-                        <a class="btn btn-outline-light btn-social me-2 rounded-circle" href="#"><i class="fab fa-youtube"></i></a>
-                    </div>
+                    <p class="text-white-50">Dịch vụ vận chuyển hàng hóa nhanh chóng, an toàn và minh bạch chi phí trên toàn quốc.</p>
+                    <p class="text-white-50 small mb-0"><i class="fa-solid fa-shield-halved me-2 text-primary"></i>Theo dõi hành trình đơn hàng theo thời gian thực.</p>
                 </div>
                 <div class="col-lg-4 col-md-6">
                     <h4 class="text-white mb-4">Liên kết nhanh</h4>
@@ -259,20 +284,27 @@
                         <a class="text-white-50 mb-2 text-decoration-none" asp-controller="Home" asp-action="Index"><i class="fa fa-angle-right me-2"></i>Trang chủ</a>
                         <a class="text-white-50 mb-2 text-decoration-none" asp-controller="Order" asp-action="Tracking"><i class="fa fa-angle-right me-2"></i>Tra cứu đơn</a>
                         <a class="text-white-50 mb-2 text-decoration-none" asp-controller="Home" asp-action="Privacy"><i class="fa fa-angle-right me-2"></i>Chính sách bảo mật</a>
-                        <a class="text-white-50 text-decoration-none" href="#"><i class="fa fa-angle-right me-2"></i>Liên hệ</a>
+                        @if (!isAuthenticated)
+                        {
+                            <a class="text-white-50 text-decoration-none" asp-controller="Auth" asp-action="Login"><i class="fa fa-angle-right me-2"></i>Đăng nhập</a>
+                        }
+                        else
+                        {
+                            <a class="text-white-50 text-decoration-none" asp-controller="Wallet" asp-action="Index"><i class="fa fa-angle-right me-2"></i>Ví điện tử</a>
+                        }
                     </div>
                 </div>
                 <div class="col-lg-4 col-md-6">
                     <h4 class="text-white mb-4">Liên hệ</h4>
-                    <p class="text-white-50"><i class="fa fa-map-marker-alt me-3 text-primary"></i>123 Đường ABC, Hà Nội</p>
-                    <p class="text-white-50"><i class="fa fa-phone-alt me-3 text-primary"></i>+84 123 456 789</p>
-                    <p class="text-white-50"><i class="fa fa-envelope me-3 text-primary"></i>info@example.com</p>
+                    <p class="text-white-50"><i class="fa fa-map-marker-alt me-3 text-primary"></i>Số 3 Cầu Giấy, Đống Đa, Hà Nội</p>
+                    <p class="text-white-50"><i class="fa fa-phone-alt me-3 text-primary"></i>+84 24 3888 6868</p>
+                    <p class="text-white-50 mb-0"><i class="fa fa-envelope me-3 text-primary"></i>hotro@fastership.vn</p>
                 </div>
             </div>
         </div>
         <div class="container border-top border-secondary py-4">
             <div class="text-center text-white-50">
-                &copy; 2025 <a class="text-primary text-decoration-none" href="#">BTLWebVanChuyen</a>. All Rights Reserved.
+                &copy; @DateTime.Now.Year <span class="text-primary fw-semibold">FASTERSHIP</span> (BTLWebVanChuyen). All Rights Reserved.
             </div>
         </div>
     </footer>

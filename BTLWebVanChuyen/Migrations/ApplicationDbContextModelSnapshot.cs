@@ -99,10 +99,12 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("AreaCode")
                         .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("AreaName")
                         .IsRequired()
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
@@ -209,6 +211,10 @@ namespace BTLWebVanChuyen.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -217,6 +223,7 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("DeliveryAddress")
                         .IsRequired()
+                        .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("DeliveryAreaId")
@@ -232,6 +239,7 @@ namespace BTLWebVanChuyen.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Payer")
@@ -239,16 +247,19 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
+                        .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PaymentStatus")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("PaymentTransactionId")
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PickupAddress")
                         .IsRequired()
+                        .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PickupAreaId")
@@ -259,10 +270,12 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("ReceiverName")
                         .IsRequired()
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ReceiverPhone")
                         .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("ShipmentBatchId")
@@ -279,6 +292,7 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("TrackingCode")
                         .IsRequired()
+                        .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("WeightKg")
@@ -301,6 +315,10 @@ namespace BTLWebVanChuyen.Migrations
                     b.HasIndex("ShipmentBatchId");
 
                     b.HasIndex("ShipperId");
+
+                    b.HasIndex("TrackingCode")
+                        .IsUnique()
+                        .HasFilter("\"TrackingCode\" <> ''");
 
                     b.ToTable("Orders");
                 });
@@ -345,6 +363,10 @@ namespace BTLWebVanChuyen.Migrations
                     b.Property<decimal>("BasePrice")
                         .HasColumnType("decimal(18, 2)");
 
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("PricePerKm")
                         .HasColumnType("decimal(18, 2)");
 
@@ -353,7 +375,8 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AreaId");
+                    b.HasIndex("AreaId")
+                        .IsUnique();
 
                     b.ToTable("PriceTables");
                 });
@@ -392,9 +415,14 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("BatchCode")
                         .IsRequired()
+                        .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAt")
@@ -413,6 +441,9 @@ namespace BTLWebVanChuyen.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BatchCode")
+                        .IsUnique();
 
                     b.HasIndex("DestinationWarehouseId");
 
@@ -460,6 +491,10 @@ namespace BTLWebVanChuyen.Migrations
                     b.Property<decimal>("Balance")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("LastUpdated")
                         .HasColumnType("TEXT");
 
@@ -488,18 +523,22 @@ namespace BTLWebVanChuyen.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Description")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("RelatedOrderId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Type")
+                        .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("WalletId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RelatedOrderId");
 
                     b.HasIndex("WalletId");
 
@@ -514,6 +553,7 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("Address")
                         .IsRequired()
+                        .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("AreaId")
@@ -521,6 +561,7 @@ namespace BTLWebVanChuyen.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -709,7 +750,7 @@ namespace BTLWebVanChuyen.Migrations
                     b.HasOne("BTLWebVanChuyen.Models.Customer", "Customer")
                         .WithMany("Orders")
                         .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("BTLWebVanChuyen.Models.Area", "DeliveryArea")
@@ -780,7 +821,7 @@ namespace BTLWebVanChuyen.Migrations
                     b.HasOne("BTLWebVanChuyen.Models.Area", "Area")
                         .WithMany("PriceTables")
                         .HasForeignKey("AreaId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Area");
@@ -827,7 +868,7 @@ namespace BTLWebVanChuyen.Migrations
                     b.HasOne("BTLWebVanChuyen.Models.ApplicationUser", "User")
                         .WithOne()
                         .HasForeignKey("BTLWebVanChuyen.Models.Wallet", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("User");
@@ -835,11 +876,18 @@ namespace BTLWebVanChuyen.Migrations
 
             modelBuilder.Entity("BTLWebVanChuyen.Models.WalletTransaction", b =>
                 {
+                    b.HasOne("BTLWebVanChuyen.Models.Order", "RelatedOrder")
+                        .WithMany()
+                        .HasForeignKey("RelatedOrderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BTLWebVanChuyen.Models.Wallet", "Wallet")
                         .WithMany()
                         .HasForeignKey("WalletId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("RelatedOrder");
 
                     b.Navigation("Wallet");
                 });
@@ -849,7 +897,7 @@ namespace BTLWebVanChuyen.Migrations
                     b.HasOne("BTLWebVanChuyen.Models.Area", "Area")
                         .WithMany("Warehouses")
                         .HasForeignKey("AreaId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Area");

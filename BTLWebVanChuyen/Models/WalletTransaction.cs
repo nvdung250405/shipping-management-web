@@ -14,10 +14,14 @@ namespace BTLWebVanChuyen.Models
         [Column(TypeName = "decimal(18,2)")]
         public decimal Amount { get; set; } // Số tiền (+ hoặc -)
 
+        [MaxLength(30)]
         public string? Type { get; set; } // "REFUND" (Hoàn tiền), "COD_DEDUCT" (Trừ COD), "DEPOSIT" (Nạp tiền)
+
+        [MaxLength(500)]
         public string? Description { get; set; }
 
         public int? RelatedOrderId { get; set; } // Gắn với đơn hàng nào (nếu có)
+        public Order? RelatedOrder { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
     }

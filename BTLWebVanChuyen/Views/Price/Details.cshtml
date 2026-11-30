@@ -32,9 +32,12 @@
 
                 <div class="d-grid gap-2 mt-4">
                     <div class="d-flex gap-2">
-                        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning flex-grow-1 rounded-pill fw-bold shadow-sm">
-                            <i class="fa-solid fa-pen-to-square me-2"></i>Sửa
-                        </a>
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning flex-grow-1 rounded-pill fw-bold shadow-sm">
+                                <i class="fa-solid fa-pen-to-square me-2"></i>Sửa
+                            </a>
+                        }
                         <a asp-action="Index" class="btn btn-light flex-grow-1 rounded-pill fw-bold text-secondary">Quay lại</a>
                     </div>
                 </div>

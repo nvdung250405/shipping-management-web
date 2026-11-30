@@ -102,8 +102,16 @@ namespace BTLWebVanChuyen.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Name,Address,AreaId")] Warehouse warehouse)
+        public async Task<IActionResult> Create([Bind("Name,Address,AreaId")] Warehouse warehouse)
         {
+            warehouse.Name = warehouse.Name?.Trim() ?? string.Empty;
+            warehouse.Address = warehouse.Address?.Trim() ?? string.Empty;
+
+            if (!await _context.Areas.AnyAsync(a => a.AreaId == warehouse.AreaId))
+            {
+                ModelState.AddModelError("AreaId", "Khu vực đã chọn không tồn tại.");
+            }
+
             // 1. Kiểm tra trùng tên kho trong cùng một khu vực
             bool isDuplicate = await _context.Warehouses.AnyAsync(w => w.Name == warehouse.Name && w.AreaId == warehouse.AreaId);
             if (isDuplicate)
@@ -161,6 +169,27 @@ namespace BTLWebVanChuyen.Controllers
         {
             if (id != warehouse.Id) return NotFound();
 
+            var existingWarehouse = await _context.Warehouses.FindAsync(id);
+            if (existingWarehouse == null) return NotFound();
+
+            warehouse.Name = warehouse.Name?.Trim() ?? string.Empty;
+            warehouse.Address = warehouse.Address?.Trim() ?? string.Empty;
+
+            if (!await _context.Areas.AnyAsync(a => a.AreaId == warehouse.AreaId))
+            {
+                ModelState.AddModelError("AreaId", "Khu vực đã chọn không tồn tại.");
+            }
+
+            if (existingWarehouse.AreaId != warehouse.AreaId)
+            {
+                bool hasOrders = await _context.Orders.AnyAsync(o => o.PickupWarehouseId == id || o.DeliveryWarehouseId == id);
+                bool hasBatches = await _context.ShipmentBatches.AnyAsync(b => b.OriginWarehouseId == id || b.DestinationWarehouseId == id);
+                if (hasOrders || hasBatches)
+                {
+                    ModelState.AddModelError("AreaId", "Không thể thay đổi khu vực vì kho hàng đang được sử dụng bởi đơn hàng hoặc lô hàng.");
+                }
+            }
+
             // 1. Kiểm tra trùng tên (trừ chính bản ghi đang sửa)
             bool isDuplicate = await _context.Warehouses.AnyAsync(w => w.Name == warehouse.Name && w.AreaId == warehouse.AreaId && w.Id != id);
             if (isDuplicate)
@@ -172,7 +201,9 @@ namespace BTLWebVanChuyen.Controllers
             {
                 try
                 {
-                    _context.Update(warehouse);
+                    existingWarehouse.Name = warehouse.Name;
+                    existingWarehouse.Address = warehouse.Address;
+                    existingWarehouse.AreaId = warehouse.AreaId;
                     await _context.SaveChangesAsync();
                     
                     // Thông báo cho admin
@@ -228,14 +259,14 @@ namespace BTLWebVanChuyen.Controllers
             var warehouse = await _context.Warehouses.FindAsync(id);
             if (warehouse == null) return NotFound();
 
-            // 1. Kiểm tra ràng buộc dữ liệu: Có đơn hàng nào đang dùng kho này không?
-            // Kiểm tra cả Kho Lấy (PickupWarehouseId) và Kho Giao (DeliveryWarehouseId)
+            // 1. Kiểm tra ràng buộc dữ liệu: Có đơn hàng hoặc lô hàng nào đang dùng kho này không?
             bool hasOrders = await _context.Orders.AnyAsync(o => o.PickupWarehouseId == id || o.DeliveryWarehouseId == id);
+            bool hasBatches = await _context.ShipmentBatches.AnyAsync(b => b.OriginWarehouseId == id || b.DestinationWarehouseId == id);
 
-            if (hasOrders)
+            if (hasOrders || hasBatches)
             {
-                // Nếu có đơn hàng liên quan, không cho phép xóa
-                TempData["Error"] = "Không thể xóa kho hàng này vì đang có đơn hàng liên quan. Vui lòng kiểm tra lại dữ liệu đơn hàng.";
+                // Nếu có đơn hàng hoặc lô hàng liên quan, không cho phép xóa
+                TempData["Error"] = "Không thể xóa kho hàng này vì đang có đơn hàng hoặc lô hàng liên quan. Vui lòng kiểm tra lại dữ liệu.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -251,18 +282,6 @@ namespace BTLWebVanChuyen.Controllers
             {
                 await CreateNotificationsAsync(employeeUserIds,
                     $"Kho hàng '{warehouseName}' trong khu vực làm việc của bạn đã bị xóa khỏi hệ thống.");
-            }
-            
-            // Thông báo cho customers có đơn hàng liên quan đến kho này
-            var customerUserIds = await _context.Orders
-                .Where(o => o.PickupWarehouseId == id || o.DeliveryWarehouseId == id)
-                .Select(o => o.Customer.UserId)
-                .Distinct()
-                .ToListAsync();
-            if (customerUserIds.Any())
-            {
-                await CreateNotificationsAsync(customerUserIds,
-                    $"Kho hàng '{warehouseName}' liên quan đến đơn hàng của bạn đã bị xóa khỏi hệ thống.");
             }
             
             _context.Warehouses.Remove(warehouse);

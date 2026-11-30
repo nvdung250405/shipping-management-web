@@ -47,6 +47,10 @@
 {
     <div class="alert alert-success rounded-4 shadow-sm mb-4"><i class="fa-solid fa-check-circle me-2"></i> @TempData["Message"]</div>
 }
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger rounded-4 shadow-sm mb-4"><i class="fa-solid fa-circle-exclamation me-2"></i> @TempData["Error"]</div>
+}
 
 <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
     <div class="card-body p-0">

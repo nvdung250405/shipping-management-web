@@ -1,23 +1,28 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Collections.Concurrent;
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 
 namespace BTLWebVanChuyen.Utility
 {
     public static class EnumExtensions
     {
-        public static string GetDisplayName(this Enum enumValue)
+        private static readonly ConcurrentDictionary<Enum, string> DisplayNameCache = new();
+
+        public static string GetDisplayName(this Enum? enumValue)
         {
-            // Lấy FieldInfo của thành viên enum hiện tại
-            var fieldInfo = enumValue.GetType().GetField(enumValue.ToString());
+            if (enumValue == null)
+                return string.Empty;
 
-            if (fieldInfo == null)
-                return enumValue.ToString(); // Trả về tên mặc định nếu không tìm thấy
+            return DisplayNameCache.GetOrAdd(enumValue, static value =>
+            {
+                var name = value.ToString();
+                var fieldInfo = value.GetType().GetField(name);
+                if (fieldInfo == null)
+                    return name;
 
-            // Kiểm tra xem có thuộc tính DisplayAttribute không
-            var displayAttribute = fieldInfo.GetCustomAttribute<DisplayAttribute>();
-
-            // Trả về DisplayName nếu có, nếu không trả về tên mặc định
-            return displayAttribute?.Name ?? enumValue.ToString();
+                var displayAttribute = fieldInfo.GetCustomAttribute<DisplayAttribute>();
+                return displayAttribute?.GetName() ?? name;
+            });
         }
     }
 }

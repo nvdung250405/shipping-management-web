@@ -57,63 +57,96 @@ namespace BTLWebVanChuyen.Data
                 .HasForeignKey(o => o.DeliveryAreaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // 4. Area - PriceTable
+            builder.Entity<Order>()
+                .HasIndex(o => o.TrackingCode)
+                .IsUnique()
+                .HasFilter("\"TrackingCode\" <> ''");
+
+            // 4. Area - Warehouse (Restrict)
+            builder.Entity<Warehouse>()
+                .HasOne(w => w.Area)
+                .WithMany(a => a.Warehouses)
+                .HasForeignKey(w => w.AreaId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // 5. Area - PriceTable (Restrict + Unique AreaId)
             builder.Entity<PriceTable>()
                 .HasOne(p => p.Area)
                 .WithMany(a => a.PriceTables)
                 .HasForeignKey(p => p.AreaId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
-            // 5. Order - Dispatcher (Restrict để tránh multiple cascade)
+            builder.Entity<PriceTable>()
+                .HasIndex(p => p.AreaId)
+                .IsUnique();
+
+            // 6. Order - Dispatcher (Restrict để tránh multiple cascade)
             builder.Entity<Order>()
                 .HasOne(o => o.Dispatcher)
                 .WithMany(e => e.OrdersAsDispatcher)
                 .HasForeignKey(o => o.DispatcherId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // 6. Order - Shipper (Restrict)
+            // 7. Order - Shipper (Restrict)
             builder.Entity<Order>()
                 .HasOne(o => o.Shipper)
                 .WithMany(e => e.OrdersAsShipper)
                 .HasForeignKey(o => o.ShipperId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // 7. Order - Customer (Cascade)
+            // 8. Order - Customer (Restrict để bảo toàn dữ liệu đơn hàng)
             builder.Entity<Order>()
                 .HasOne(o => o.Customer)
                 .WithMany(c => c.Orders)
                 .HasForeignKey(o => o.CustomerId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
-            // 8. OrderLog - Order 1-n (Cascade)
+            // 9. OrderLog - Order 1-n (Cascade khi admin xóa đơn)
             builder.Entity<OrderLog>()
                 .HasOne(l => l.Order)
                 .WithMany(o => o.OrderLogs)
                 .HasForeignKey(l => l.OrderId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // 9. Notification - User (ApplicationUser) 1-n
+            // 10. Notification - User (ApplicationUser) 1-n
             builder.Entity<Notification>()
                 .HasOne(n => n.User)
-                .WithMany() // có thể thêm ICollection<Notification> vào ApplicationUser nếu cần
+                .WithMany()
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // 10. Notification - Order (tùy chọn) 1-n
+            // 11. Notification - Order (tùy chọn) 1-n
             builder.Entity<Notification>()
                 .HasOne(n => n.Order)
                 .WithMany()
                 .HasForeignKey(n => n.OrderId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // 11. User - Wallet (1-1)
+            // 12. User - Wallet (1-1, Restrict để bảo toàn dữ liệu tài chính)
             builder.Entity<ApplicationUser>()
                 .HasOne<Wallet>()
                 .WithOne(w => w.User)
                 .HasForeignKey<Wallet>(w => w.UserId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
-            // Config Lô hàng
+            // 13. WalletTransaction - Wallet (Restrict) & RelatedOrder (SetNull)
+            builder.Entity<WalletTransaction>()
+                .HasOne(wt => wt.Wallet)
+                .WithMany()
+                .HasForeignKey(wt => wt.WalletId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<WalletTransaction>()
+                .HasOne(wt => wt.RelatedOrder)
+                .WithMany()
+                .HasForeignKey(wt => wt.RelatedOrderId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // 14. Config Lô hàng
+            builder.Entity<ShipmentBatch>()
+                .HasIndex(b => b.BatchCode)
+                .IsUnique();
+
             builder.Entity<ShipmentBatch>()
                 .HasOne(b => b.OriginWarehouse)
                 .WithMany()
@@ -132,13 +165,43 @@ namespace BTLWebVanChuyen.Data
                 .HasForeignKey(o => o.ShipmentBatchId)
                 .OnDelete(DeleteBehavior.SetNull); // Xóa lô thì đơn không mất, chỉ rời khỏi lô
 
-            // Config BatchLog
+            // 15. Config BatchLog
             builder.Entity<ShipmentBatchLog>()
                 .HasOne(l => l.ShipmentBatch)
                 .WithMany(b => b.BatchLogs)
                 .HasForeignKey(l => l.ShipmentBatchId)
                 .OnDelete(DeleteBehavior.Cascade);
+        }
 
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            UpdateConcurrencyStamps();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            UpdateConcurrencyStamps();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        private void UpdateConcurrencyStamps()
+        {
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.State != EntityState.Added && entry.State != EntityState.Modified)
+                    continue;
+
+                if (entry.Entity is Wallet or Order or ShipmentBatch or PriceTable)
+                {
+                    var prop = entry.Property("ConcurrencyStamp");
+                    if (entry.State == EntityState.Modified ||
+                        (prop.CurrentValue is Guid current && current == Guid.Empty))
+                    {
+                        prop.CurrentValue = Guid.NewGuid();
+                    }
+                }
+            }
         }
     }
 }

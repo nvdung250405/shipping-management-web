@@ -13,13 +13,6 @@
         <h6 class="text-primary text-uppercase mb-1" style="letter-spacing: 1px;">Quản lý vận chuyển</h6>
         <h2 class="text-dark fw-bold m-0"><i class="fa-solid fa-boxes-stacked me-2 text-primary"></i> @ViewData["Title"]</h2>
     </div>
-
-    @if (User.IsInRole("Customer"))
-    {
-        <a class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm hover-top" asp-action="Create">
-            <i class="fa-solid fa-plus me-2"></i>Tạo đơn hàng mới
-        </a>
-    }
 </div>
 
 <div class="card shadow-lg border-0 rounded-4 overflow-hidden">

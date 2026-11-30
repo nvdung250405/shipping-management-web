@@ -1,4 +1,4 @@
-﻿@model BTLWebVanChuyen.Models.Employee
+﻿@model BTLWebVanChuyen.Controllers.EmployeeCreateInputModel
 @{
     ViewData["Title"] = "Thêm nhân viên mới";
 }
@@ -20,38 +20,50 @@
 
                     <h5 class="text-primary fw-bold mb-3 border-bottom pb-2">Thông tin cá nhân</h5>
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-uppercase text-secondary">Họ và Tên</label>
+                        <label asp-for="FullName" class="form-label small fw-bold text-uppercase text-secondary">Họ và Tên</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-user text-muted"></i></span>
-                            <input name="User.FullName" class="form-control bg-light border-start-0" placeholder="Nhập họ tên đầy đủ" required />
+                            <input asp-for="FullName" class="form-control bg-light border-start-0" placeholder="Nhập họ tên đầy đủ" />
                         </div>
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-uppercase text-secondary">Email (Tài khoản đăng nhập)</label>
+                        <label asp-for="Email" class="form-label small fw-bold text-uppercase text-secondary">Email (Tài khoản đăng nhập)</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-envelope text-muted"></i></span>
-                            <input name="User.Email" type="email" class="form-control bg-light border-start-0" placeholder="email@example.com" required />
+                            <input asp-for="Email" type="email" class="form-control bg-light border-start-0" placeholder="email@example.com" />
                         </div>
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="PhoneNumber" class="form-label small fw-bold text-uppercase text-secondary">Số điện thoại</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-phone text-muted"></i></span>
+                            <input asp-for="PhoneNumber" class="form-control bg-light border-start-0" placeholder="09xxxxxxxx" />
+                        </div>
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
                     </div>
                     <div class="mb-4">
-                        <label class="form-label small fw-bold text-uppercase text-secondary">Mật khẩu khởi tạo</label>
+                        <label asp-for="Password" class="form-label small fw-bold text-uppercase text-secondary">Mật khẩu khởi tạo</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-lock text-muted"></i></span>
-                            <input name="User.PasswordHash" type="password" class="form-control bg-light border-start-0" required />
+                            <input asp-for="Password" type="password" class="form-control bg-light border-start-0" autocomplete="new-password" />
                         </div>
+                        <span asp-validation-for="Password" class="text-danger small"></span>
                     </div>
 
-                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2">Phân quyền & Khu vực</h5>
+                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2">Phân quyền &amp; Khu vực</h5>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold text-uppercase text-secondary">Vai trò</label>
-                            <select name="Role" class="form-select bg-light" style="height: 50px;">
+                            <label asp-for="Role" class="form-label small fw-bold text-uppercase text-secondary">Vai trò</label>
+                            <select asp-for="Role" class="form-select bg-light" style="height: 50px;">
                                 <option value="Dispatcher">Nhân viên điều phối</option>
                                 <option value="Shipper">Nhân viên giao hàng</option>
                             </select>
+                            <span asp-validation-for="Role" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold text-uppercase text-secondary">Khu vực quản lý</label>
+                            <label asp-for="AreaId" class="form-label small fw-bold text-uppercase text-secondary">Khu vực quản lý</label>
                             <select asp-for="AreaId" class="form-select bg-light" style="height: 50px;" asp-items="ViewBag.Areas">
                                 <option value="">-- Chọn khu vực --</option>
                             </select>
@@ -75,5 +87,4 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
-
 }

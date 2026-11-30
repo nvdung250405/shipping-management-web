@@ -11,9 +11,9 @@
             </div>
             <h3 class="fw-bold text-dark">Xóa Nhân Viên?</h3>
             <p class="text-muted px-4">Bạn có chắc chắn muốn xóa nhân viên này? Tài khoản đăng nhập và dữ liệu liên quan sẽ bị xóa vĩnh viễn.</p>
-            @if (ViewBag.Error != null)
+            @if (TempData["Error"] != null)
             {
-                <div class="alert alert-danger shadow-sm border-0 rounded-3">@ViewBag.Error</div>
+                <div class="alert alert-danger shadow-sm border-0 rounded-3">@TempData["Error"]</div>
             }
         </div>
 

@@ -1,28 +1,30 @@
 ﻿/* ========================================================================= */
-/* 1. Ð?NH NGH?A BI?N MÀU S?C VÀ FONT (THEME PASTEL & HI?N Ð?I) */
+/* 1. ĐỊNH NGHĨA BIẾN MÀU SẮC VÀ FONT (THEME SÁNG & HIỆN ĐẠI) */
 /* ========================================================================= */
 :root {
-    /* Màu Ch? Ð?o (Primary): Xanh Pastel Nh?t - cho các CTA, link chính */
-    --color-primary: #66D9EF; /* Light Cyan */
-    --color-primary-dark: #37B3C3; /* Dùng cho hover/active */
-    /* Màu Nh?n (Accent): H?ng Pastel Nh?t - cho highlight, thông báo, icon */
-    --color-accent: #FFB8D9; /* Light Pink */
-    /* Màu N?n/Tr?ng: N?n s?ch s?, nhi?u kho?ng tr?ng */
-    --color-background: #F8F9FA; /* R?t nh?t, g?n tr?ng */
+    /* Màu chủ đạo (Primary): Xanh dương đạt chuẩn tương phản WCAG trên nền sáng & với chữ trắng */
+    --color-primary: #0d6efd;
+    --color-primary-dark: #0b5ed7;
+    /* Màu nhấn (Accent / Info): Xanh Cyan pastel với chữ tối */
+    --color-info-bg: #66D9EF;
+    --color-info-bg-hover: #37B3C3;
+    --color-accent: #FFB8D9;
+    /* Màu nền */
+    --color-background: #F8F9FA;
     --color-white: #FFFFFF;
-    /* Màu Ch?: Ð?m b?o d? ð?c trên n?n sáng */
-    --color-text: #343A40; /* Ðen g?n */
-    --color-text-muted: #6C757D; /* Xám cho các ghi chú nh? */
-    /* Màu cho Dashboard (N?n Sidebar, tiêu ð? Card) */
+    /* Màu chữ đảm bảo độ tương phản trên nền sáng */
+    --color-text: #212529;
+    --color-text-muted: #6C757D;
+    /* Màu nền phụ cho bảng điều khiển */
     --color-dashboard-bg: #EAECEE;
-    /* Font ch? hi?n ð?i, Sans-serif, d? ð?c */
-    --font-family: 'Inter', 'Roboto', 'Helvetica Neue', sans-serif;
-    /* Shadow/Bóng ð? nh? */
+    /* Font chữ hiện đại, dễ đọc */
+    --font-family: 'Poppins', 'Inter', 'Roboto', 'Helvetica Neue', sans-serif;
+    /* Đổ bóng nhẹ */
     --box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 /* ========================================================================= */
-/* 2. THI?T L?P CHUNG */
+/* 2. THIẾT LẬP CHUNG */
 /* ========================================================================= */
 html {
     font-size: 14px;
@@ -46,40 +48,81 @@ body {
 }
 
 /* ========================================================================= */
-/* 3. ÐI?U CH?NH THÀNH PH?N BOOTSTRAP */
+/* 3. ĐIỀU CHỈNH THÀNH PHẦN BOOTSTRAP */
 /* ========================================================================= */
 
-/* Màu cho các th? (Card) */
+/* Thẻ (Card) */
 .card, .p-5.text-center.bg-white {
     border: none;
     border-radius: 12px;
     box-shadow: var(--box-shadow);
 }
 
-/* Nút b?m (Buttons) */
-.btn-primary, .btn-info {
+/* Nút bấm (Buttons) */
+.btn-primary {
     background-color: var(--color-primary);
     border-color: var(--color-primary);
-    transition: background-color 0.3s ease;
+    color: #ffffff;
+    transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
 
-    .btn-primary:hover, .btn-info:hover {
+    .btn-primary:hover, .btn-primary:focus {
         background-color: var(--color-primary-dark);
         border-color: var(--color-primary-dark);
+        color: #ffffff;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(13, 110, 253, 0.3);
     }
 
-/* Liên k?t (Links) */
+.btn-info {
+    background-color: var(--color-info-bg);
+    border-color: var(--color-info-bg);
+    color: var(--color-text);
+    transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+    .btn-info:hover, .btn-info:focus {
+        background-color: var(--color-info-bg-hover);
+        border-color: var(--color-info-bg-hover);
+        color: var(--color-text);
+    }
+
+.btn-white {
+    background-color: var(--color-white);
+    color: var(--color-text);
+    border-color: #ced4da;
+}
+
+    .btn-white:hover {
+        background-color: #f1f3f5;
+        color: var(--color-text);
+    }
+
+.btn-dark {
+    background-color: #212529;
+    color: #ffffff;
+    transition: background-color 0.3s ease, color 0.3s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+    .btn-dark:hover {
+        background-color: #343a40;
+        color: #ffffff;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 10px rgba(33, 37, 41, 0.35);
+    }
+
+/* Liên kết (Links) */
 a {
     color: var(--color-primary);
     text-decoration: none;
-    transition: color 0.3s ease;
+    transition: color 0.2s ease;
 }
 
     a:hover {
         color: var(--color-primary-dark);
     }
 
-/* Input Fields (Form Controls) */
+/* Ô nhập liệu (Form Controls) */
 .form-control {
     border-radius: 8px;
     border: 1px solid #ced4da;
@@ -87,33 +130,36 @@ a {
 
     .form-control:focus {
         border-color: var(--color-primary);
-        box-shadow: 0 0 0 0.25rem rgba(102, 217, 239, 0.25); /* Primary Pastel Light Shadow */
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.2);
     }
 
-/* B?ng d? li?u (Tables) */
+/* Bảng dữ liệu (Tables) */
 .table {
     --bs-table-bg: var(--color-white);
 }
 
 .table-hover > tbody > tr:hover {
-    --bs-table-bg-hover: var(--color-dashboard-bg); /* Hover màu xám nh?t */
+    --bs-table-bg-hover: var(--color-dashboard-bg);
 }
 
 .table thead th {
-    background-color: var(--color-dashboard-bg); /* Header B?ng màu xám pastel */
     font-weight: 600;
-    color: var(--color-text);
 }
 
-/* Badges (Tags tr?ng thái) */
+/* Nhãn trạng thái (Badges) */
 .badge {
     padding: 0.5em 0.8em;
-    border-radius: 50rem; /* Bo tr?n hoàn toàn */
+    border-radius: 50rem;
     font-weight: 500;
 }
 
+.bg-purple {
+    background-color: #6f42c1 !important;
+    color: #ffffff;
+}
+
 /* ========================================================================= */
-/* 4. TÙY CH?NH CHUNG CHO CÁC KHU V?C */
+/* 4. TÙY CHỈNH GIAO DIỆN & HIỆU ỨNG TƯƠNG TÁC */
 /* ========================================================================= */
 
 /* Header (Navbar) */
@@ -122,114 +168,74 @@ a {
     border-bottom: 1px solid var(--color-dashboard-bg) !important;
 }
 
-/* Footer */
-.footer {
-    background-color: var(--color-white) !important;
-    border-top: 1px solid var(--color-dashboard-bg) !important;
-    padding: 1rem 0;
-}
-
-/* Chỗ này chỉnh hover với hiệu ứng trượt=========================================================*/
-/* Hiệu ứng gạch chân trượt và zoom */
-.nav-link {
+/* Hiệu ứng gạch chân mượt cho menu điều hướng (không phóng to tránh rung layout) */
+.navbar-nav .nav-link {
     position: relative;
-    overflow: hidden;
     display: inline-block;
-    transition: transform 0.25s ease; /* chỉ còn zoom */
+    transition: color 0.2s ease;
 }
 
-    .nav-link::after {
+    .navbar-nav .nav-link::after {
         content: "";
         position: absolute;
-        bottom: 5px;
+        bottom: 4px;
         left: 50%;
-        width: 0%;
+        width: 0;
         height: 2px;
-        background: #0d6efd;
-        transition: all 0.3s ease;
+        background: var(--color-primary);
+        transition: left 0.25s ease, width 0.25s ease;
     }
 
-    /* Hover: zoom và gạch chạy */
-    .nav-link:hover {
-        transform: scale(1.15); /* phóng to */
+    .navbar-nav .nav-link:hover,
+    .navbar-nav .nav-link.active {
+        color: var(--color-primary) !important;
     }
 
-        .nav-link:hover::after {
+        .navbar-nav .nav-link:hover::after,
+        .navbar-nav .nav-link.active::after {
             left: 0;
             width: 100%;
         }
 
+/* Dropdown Menu hỗ trợ cả click/touch (.show) và hover trên desktop */
+.dropdown-menu {
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.dropdown-menu.show {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
 @media (min-width: 992px) {
-    .navbar-nav .dropdown:hover .dropdown-menu {
-        display: block; /* Hiện menu */
-        margin-top: 0; /* Xóa khoảng cách để chuột di chuyển mượt hơn */
+    .navbar-nav .dropdown:hover > .dropdown-menu {
+        display: block;
+        margin-top: 0;
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
     }
 }
 
-
-/*Menu Drop*/
-.dropdown-menu {
-    opacity: 0;
-    transform: translateY(10px);
-    transition: all 0.25s ease;
-}
-
-.dropdown:hover .dropdown-menu {
-    opacity: 1;
-    transform: translateY(0);
-}
-/*Hover logo*/
+/* Hover logo */
 .navbar-brand {
-    transition: transform 0.3s ease;
+    transition: transform 0.25s ease;
 }
 
     .navbar-brand:hover {
-        transform: scale(1.08);
+        transform: scale(1.04);
     }
 
-/*Nút login*/
-.btn-primary {
-    transition: all 0.25s ease;
+/* Hiệu ứng nổi nhẹ cho nút/thẻ thao tác */
+.hover-top {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-    .btn-primary:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 6px 18px rgba(0, 123, 255, 0.35);
-    }
-/*Hover icon mạng xã hội – xoay + fade*/
-.btn-social i {
-    transition: all 0.3s ease;
-}
-
-.btn-social:hover i {
-    transform: rotate(15deg) scale(1.2);
-}
-/*Hover topbar icons – đổi màu mượt*/
-.topbar a {
-    transition: color 0.25s ease;
-}
-
-    .topbar a:hover {
-        color: #0d6efd !important;
-    }
-
-/*Nút tra cứu*/
-/* Áp dụng cho nút 'btn-dark' của bạn */
-.btn-dark {
-    /* Thiết lập transition cơ bản để hiệu ứng mượt mà */
-    transition: background-color 0.3s ease, color 0.3s ease, transform 0.2s ease;
-}
-
-    .btn-dark:hover {
-        background-color: #343a40;
-        /* Hiệu ứng dịch chuyển/zoom nhẹ lên trên (để nút nổi lên) */
+    .hover-top:hover {
         transform: translateY(-2px);
-        /* Thêm shadow để làm nổi bật */
-        box-shadow: 0 4px 10px rgba(52, 58, 64, 0.4);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12) !important;
     }
-
-/* Đảm bảo trạng thái mặc định của nút 'Tra cứu' (nếu cần) */
-.btn-dark {
-    background-color: #212529; /* Màu đen mặc định */
-    color: #ffffff; /* Màu chữ trắng mặc định */
-}
