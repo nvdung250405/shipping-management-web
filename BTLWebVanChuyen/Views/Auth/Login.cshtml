@@ -5,13 +5,13 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<div class="container-fluid bg-primary py-5 mb-5" style="background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url('https://images.unsplash.com/photo-1553413077-190dd305871c?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'); background-size: cover; background-position: center;">
+<div class="container-fluid bg-primary py-5 mb-5" style="background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('https://images.unsplash.com/photo-1553413077-190dd305871c?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'); background-size: cover; background-position: center;">
     <div class="container py-5">
         <div class="row justify-content-center">
             <div class="col-lg-10 text-center">
-                <h1 class="display-3 text-white animated slideInDown">Đăng Nhập</h1>
+                <h1 class="display-3 text-white">Đăng Nhập</h1>
                 <nav aria-label="breadcrumb">
-                    <ol class="breadcrumb justify-content-center animated slideInDown">
+                    <ol class="breadcrumb justify-content-center">
                         <li class="breadcrumb-item"><a class="text-white" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
                         <li class="breadcrumb-item text-white active" aria-current="page">Đăng nhập</li>
                     </ol>
@@ -24,31 +24,32 @@
     <div class="container">
         <div class="row justify-content-center">
             <div class="col-lg-5">
-                <div class="bg-light rounded p-5 shadow-sm wow fadeInUp" data-wow-delay="0.1s">
+                <div class="bg-light rounded p-5 shadow-sm">
                     <div class="text-center mb-4">
                         <h3 class="text-primary text-uppercase">Chào mừng trở lại!</h3>
                     </div>
                     <form asp-action="Login" method="post">
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Query["ReturnUrl"]" />
                         <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
                         <div class="form-floating mb-3">
-                            <input asp-for="Email" class="form-control border-0" id="floatingEmail" placeholder="name@example.com" style="height: 55px;">
+                            <input asp-for="Email" class="form-control border-0" id="floatingEmail" placeholder="name@example.com" style="height: 55px;" />
                             <label for="floatingEmail">Địa chỉ Email</label>
                             <span asp-validation-for="Email" class="text-danger"></span>
                         </div>
 
                         <div class="form-floating mb-3">
-                            <input asp-for="Password" type="password" class="form-control border-0" id="floatingPassword" placeholder="Password" style="height: 55px;">
+                            <input asp-for="Password" type="password" class="form-control border-0" id="floatingPassword" placeholder="Mật khẩu" style="height: 55px;" />
                             <label for="floatingPassword">Mật khẩu</label>
                             <span asp-validation-for="Password" class="text-danger"></span>
                         </div>
 
-                        <div class="d-flex align-items-center justify-content-between mb-4">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
                             <div class="form-check">
-                                <input asp-for="RememberMe" class="form-check-input" type="checkbox" id="rememberMe">
+                                <input asp-for="RememberMe" class="form-check-input" type="checkbox" id="rememberMe" />
                                 <label class="form-check-label" for="rememberMe">Ghi nhớ tôi</label>
                             </div>
-                            <a href="#" class="text-decoration-none small text-muted">Quên mật khẩu?</a>
+                            <span class="small text-muted">Cần cấp lại mật khẩu? Liên hệ quản trị viên</span>
                         </div>
 
                         <div class="d-grid">

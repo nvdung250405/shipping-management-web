@@ -1,24 +1,27 @@
 ﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
 // for details on configuring this project to bundle and minify static web assets.
 
-// Write your JavaScript code.
 document.addEventListener("DOMContentLoaded", function () {
-    if (!('IntersectionObserver' in window)) {
+    const revealElements = document.querySelectorAll('.reveal-item');
+    if (revealElements.length === 0) {
         return;
     }
 
-    const revealElements = document.querySelectorAll('.reveal-item');
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!('IntersectionObserver' in window) || prefersReducedMotion) {
+        revealElements.forEach(element => element.classList.add('revealed'));
+        return;
+    }
 
-    const observer = new IntersectionObserver((entries) => {
+    const observer = new IntersectionObserver((entries, obs) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
                 entry.target.classList.add('revealed');
-            } else {
-                entry.target.classList.remove('revealed');
+                obs.unobserve(entry.target);
             }
         });
     }, {
-        threshold: 0.1
+        threshold: 0.01
     });
 
     revealElements.forEach(element => {

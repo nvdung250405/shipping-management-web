@@ -1,0 +1,45 @@
+@{
+    ViewData["Title"] = "Truy cập bị từ chối";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid bg-primary py-5 mb-5" style="background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('https://images.unsplash.com/photo-1553413077-190dd305871c?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'); background-size: cover; background-position: center;">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 text-center">
+                <h1 class="display-4 text-white fw-bold">Truy Cập Bị Từ Chối</h1>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb justify-content-center">
+                        <li class="breadcrumb-item"><a class="text-white" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+                        <li class="breadcrumb-item text-white active" aria-current="page">Không có quyền truy cập</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container py-3">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card bg-light rounded-4 p-5 shadow-sm text-center">
+                <div class="bg-danger bg-opacity-10 text-danger rounded-circle d-inline-flex align-items-center justify-content-center mx-auto mb-4" style="width: 80px; height: 80px;">
+                    <i class="fa-solid fa-lock fa-2x"></i>
+                </div>
+                <h3 class="text-dark fw-bold mb-3">Bạn không có quyền truy cập trang này</h3>
+                <p class="text-muted mb-4">
+                    Tài khoản hiện tại không đủ quyền hạn để xem hoặc thực hiện thao tác trên chức năng này.
+                    Vui lòng quay lại trang chủ hoặc đăng nhập bằng tài khoản phù hợp.
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-3">
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-primary px-4 py-2 fw-bold rounded-pill hover-top">
+                        <i class="fa-solid fa-house me-2"></i>Về trang chủ
+                    </a>
+                    <a asp-controller="Auth" asp-action="Login" class="btn btn-outline-primary px-4 py-2 fw-bold rounded-pill">
+                        <i class="fa-solid fa-right-to-bracket me-2"></i>Đăng nhập tài khoản khác
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
