@@ -32,6 +32,7 @@ namespace BTLWebVanChuyen.Models
         public Area DeliveryArea { get; set; } = null!;
 
         // Details
+        [ValidateNever]
         [MaxLength(50)]
         public string TrackingCode { get; set; } = string.Empty;
 

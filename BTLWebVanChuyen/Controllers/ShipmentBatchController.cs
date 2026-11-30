@@ -496,6 +496,9 @@ namespace BTLWebVanChuyen.Controllers
         {
             if (id != batch.Id) return NotFound();
 
+            // BatchCode is server-generated and preserved from existingBatch; omitted from [Bind].
+            ModelState.Remove(nameof(ShipmentBatch.BatchCode));
+
             var (isAdmin, dispatcher) = await GetActorContextAsync();
 
             var existingBatch = await _context.ShipmentBatches
