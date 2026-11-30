@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BTLWebVanChuyen.Models
 {
@@ -9,6 +8,7 @@ namespace BTLWebVanChuyen.Models
         public int Id { get; set; }
 
         [Required]
+        [MaxLength(50)]
         public string? BatchCode { get; set; } // VD: LOHANG_20251122_01
 
         // Kho Xuất (Nơi tạo lô)
@@ -26,6 +26,9 @@ namespace BTLWebVanChuyen.Models
         public ShipmentBatchStatus Status { get; set; } = ShipmentBatchStatus.Created;
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         public DateTime? CompletedAt { get; set; }
+
+        [ConcurrencyCheck]
+        public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 
         // Danh sách đơn trong lô
         public ICollection<Order> Orders { get; set; } = new List<Order>();

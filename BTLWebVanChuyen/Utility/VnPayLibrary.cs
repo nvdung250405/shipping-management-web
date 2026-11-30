@@ -5,6 +5,7 @@ using System.Text;
 
 namespace BTLWebVanChuyen.Utility
 {
+    [Obsolete("VNPay integration is deprecated and will be removed in Stage 2.")]
     public class VnPayLibrary
     {
         private readonly SortedList<string, string> _requestData = new SortedList<string, string>(new VnPayCompare());
