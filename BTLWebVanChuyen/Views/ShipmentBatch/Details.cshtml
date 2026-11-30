@@ -3,9 +3,10 @@
 @using BTLWebVanChuyen.Utility
 @{
     ViewData["Title"] = "Chi tiết Lô hàng";
-    int currentAreaId = ViewBag.CurrentAreaId;
-    bool canStart = Model.Status == ShipmentBatchStatus.Created && Model.OriginWarehouse!.AreaId == currentAreaId;
-    bool canComplete = Model.Status == ShipmentBatchStatus.InTransit && Model.DestinationWarehouse!.AreaId == currentAreaId;
+    int currentAreaId = ViewBag.CurrentAreaId != null ? (int)ViewBag.CurrentAreaId : 0;
+    bool isAdmin = ViewBag.IsAdmin == true || User.IsInRole("Admin");
+    bool canStart = Model.Status == ShipmentBatchStatus.Created && (isAdmin || Model.OriginWarehouse?.AreaId == currentAreaId);
+    bool canComplete = Model.Status == ShipmentBatchStatus.InTransit && (isAdmin || Model.DestinationWarehouse?.AreaId == currentAreaId);
 }
 
 <div class="row justify-content-center mt-4">
@@ -22,19 +23,14 @@
                     @if (Model.Status == ShipmentBatchStatus.Created)
                     {
                         <span class="badge bg-warning text-dark fs-6 px-3 py-2 rounded-pill shadow-sm">Đang gom hàng</span>
-                        ;
                     }
                     else if (Model.Status == ShipmentBatchStatus.InTransit)
                     {
-
                         <span class="badge bg-white text-primary fs-6 px-3 py-2 rounded-pill shadow-sm"><i class="fa-solid fa-truck-fast me-2"></i>Đang vận chuyển</span>
-                        ;
                     }
                     else
                     {
-
                         <span class="badge bg-success fs-6 px-3 py-2 rounded-pill shadow-sm">Đã nhập kho đích</span>
-                        ;
                     }
                 </div>
             </div>

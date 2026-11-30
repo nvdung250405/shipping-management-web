@@ -10,6 +10,8 @@ namespace BTLWebVanChuyen.Controllers
     [Authorize(Roles = "Dispatcher, Admin")]
     public class ShipmentBatchController : Controller
     {
+        private const int MAX_ORDERS_PER_BATCH = 50;
+
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
 
@@ -19,32 +21,52 @@ namespace BTLWebVanChuyen.Controllers
             _userManager = userManager;
         }
 
+        private async Task<(bool IsAdmin, Employee? Dispatcher)> GetActorContextAsync()
+        {
+            if (User.IsInRole("Admin"))
+            {
+                return (true, null);
+            }
+
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return (false, null);
+            }
+
+            var dispatcher = await _context.Employees
+                .FirstOrDefaultAsync(e => e.UserId == userId && e.Role == EmployeeRole.Dispatcher);
+
+            return (false, dispatcher);
+        }
+
         // ==========================================
         // 1. DANH SÁCH LÔ HÀNG (INDEX)
         // ==========================================
         public async Task<IActionResult> Index()
         {
-            var user = await _userManager.GetUserAsync(User);
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
 
             IQueryable<ShipmentBatch> query = _context.ShipmentBatches
                 .Include(b => b.OriginWarehouse).ThenInclude(w => w!.Area)
                 .Include(b => b.DestinationWarehouse).ThenInclude(w => w!.Area)
                 .Include(b => b.Orders);
 
-            // Phân quyền hiển thị
-            if (User.IsInRole("Dispatcher"))
+            if (isAdmin)
             {
-                var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
-                if (dispatcher == null) return Forbid();
-
-                ViewBag.CurrentAreaId = dispatcher.AreaId; // Để view check quyền nút bấm
-
-                // Chỉ hiện lô liên quan đến khu vực của Dispatcher
-                query = query.Where(b => b.OriginWarehouse!.AreaId == dispatcher.AreaId || b.DestinationWarehouse!.AreaId == dispatcher.AreaId);
+                ViewBag.IsAdmin = true;
+                ViewBag.CurrentAreaId = 0;
             }
-            else if (User.IsInRole("Admin"))
+            else
             {
-                ViewBag.IsAdmin = true; // Admin thấy hết và có toàn quyền
+                if (dispatcher == null || !dispatcher.AreaId.HasValue) return Forbid();
+
+                ViewBag.IsAdmin = false;
+                ViewBag.CurrentAreaId = dispatcher.AreaId.Value;
+
+                query = query.Where(b =>
+                    b.OriginWarehouse!.AreaId == dispatcher.AreaId.Value ||
+                    b.DestinationWarehouse!.AreaId == dispatcher.AreaId.Value);
             }
 
             return View(await query.OrderByDescending(b => b.CreatedAt).ToListAsync());
@@ -55,6 +77,8 @@ namespace BTLWebVanChuyen.Controllers
         // ==========================================
         public async Task<IActionResult> Details(int id)
         {
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+
             var batch = await _context.ShipmentBatches
                 .Include(b => b.OriginWarehouse).ThenInclude(w => w!.Area)
                 .Include(b => b.DestinationWarehouse).ThenInclude(w => w!.Area)
@@ -65,17 +89,23 @@ namespace BTLWebVanChuyen.Controllers
 
             if (batch == null) return NotFound();
 
-            var user = await _userManager.GetUserAsync(User);
-
-            // Logic lấy AreaId hiện tại để check quyền nút bấm trong View
-            if (User.IsInRole("Dispatcher"))
-            {
-                var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
-                ViewBag.CurrentAreaId = dispatcher?.AreaId ?? 0;
-            }
-            else if (User.IsInRole("Admin"))
+            if (isAdmin)
             {
                 ViewBag.IsAdmin = true;
+                ViewBag.CurrentAreaId = 0;
+            }
+            else
+            {
+                if (dispatcher == null || !dispatcher.AreaId.HasValue) return Forbid();
+
+                int areaId = dispatcher.AreaId.Value;
+                if (batch.OriginWarehouse?.AreaId != areaId && batch.DestinationWarehouse?.AreaId != areaId)
+                {
+                    return Forbid();
+                }
+
+                ViewBag.IsAdmin = false;
+                ViewBag.CurrentAreaId = areaId;
             }
 
             return View(batch);
@@ -86,23 +116,16 @@ namespace BTLWebVanChuyen.Controllers
         // ==========================================
         public async Task<IActionResult> Create()
         {
-            var user = await _userManager.GetUserAsync(User);
-            int currentAreaId = 0;
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
 
-            // Xác định khu vực làm việc để lọc đơn
-            if (User.IsInRole("Dispatcher"))
+            if (isAdmin)
             {
-                var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
-                if (dispatcher == null) return Forbid();
-                currentAreaId = dispatcher.AreaId ?? 0;
-            }
-            else if (User.IsInRole("Admin"))
-            {
-                // Admin không thuộc khu vực nào cụ thể để gom tự động.
-                // Tạm thời chặn Admin tạo lô thủ công từ trang này để tránh rối logic.
                 TempData["Error"] = "Chức năng gom đơn dành cho Điều phối viên tại từng khu vực cụ thể.";
                 return RedirectToAction(nameof(Index));
             }
+
+            if (dispatcher == null || !dispatcher.AreaId.HasValue) return Forbid();
+            int currentAreaId = dispatcher.AreaId.Value;
 
             // A. Lấy đơn GIAO ĐI (Forward): PickupSuccess, Đang ở kho mình, Cần đi kho khác
             var forwardOrders = await _context.Orders
@@ -118,6 +141,7 @@ namespace BTLWebVanChuyen.Controllers
                 .Include(o => o.PickupArea).Include(o => o.DeliveryArea).Include(o => o.PickupWarehouse)
                 .Where(o => o.Status == OrderStatus.ReadyToReturn
                          && o.DeliveryAreaId == currentAreaId
+                         && o.PickupAreaId != o.DeliveryAreaId
                          && o.ShipmentBatchId == null)
                 .ToListAsync();
 
@@ -141,39 +165,97 @@ namespace BTLWebVanChuyen.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(List<int> orderIds, int destinationWarehouseId, int? shipperId)
         {
-            if (orderIds == null || !orderIds.Any()) return Json(new { success = false, message = "Chưa chọn đơn hàng." });
-            if (orderIds.Count > MAX_ORDERS_PER_BATCH) return Json(new { success = false, message = $"Quá giới hạn {MAX_ORDERS_PER_BATCH} đơn." });
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+            if (isAdmin)
+                return Json(new { success = false, message = "Chức năng gom đơn dành cho Điều phối viên tại từng khu vực cụ thể." });
 
-            var user = await _userManager.GetUserAsync(User);
-            var firstOrder = await _context.Orders.FindAsync(orderIds[0]);
+            if (dispatcher == null || !dispatcher.AreaId.HasValue)
+                return Forbid();
 
-            // --- 1. XÁC ĐỊNH KHO XUẤT PHÁT (Tự động) ---
+            int currentAreaId = dispatcher.AreaId.Value;
+
+            var distinctOrderIds = orderIds?.Distinct().ToList() ?? new List<int>();
+            if (!distinctOrderIds.Any())
+                return Json(new { success = false, message = "Chưa chọn đơn hàng." });
+
+            if (distinctOrderIds.Count > MAX_ORDERS_PER_BATCH)
+                return Json(new { success = false, message = $"Quá giới hạn {MAX_ORDERS_PER_BATCH} đơn." });
+
+            var destWarehouse = await _context.Warehouses.FindAsync(destinationWarehouseId);
+            if (destWarehouse == null)
+                return Json(new { success = false, message = "Kho đích không tồn tại." });
+
+            if (destWarehouse.AreaId == currentAreaId)
+                return Json(new { success = false, message = "Kho đích phải thuộc khu vực khác khu vực hiện tại." });
+
+            if (shipperId.HasValue)
+            {
+                bool validShipper = await _context.Employees.AnyAsync(e => e.Id == shipperId.Value && e.Role == EmployeeRole.Shipper);
+                if (!validShipper)
+                    return Json(new { success = false, message = "Tài xế được chọn không hợp lệ." });
+            }
+
+            var userName = User.Identity?.Name ?? dispatcher.UserId;
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            var orders = await _context.Orders
+                .Where(o => distinctOrderIds.Contains(o.Id))
+                .ToListAsync();
+
+            if (orders.Count != distinctOrderIds.Count)
+                return Json(new { success = false, message = "Có đơn hàng không tồn tại trong hệ thống." });
+
+            foreach (var order in orders)
+            {
+                if (order.ShipmentBatchId != null)
+                    return Json(new { success = false, message = $"Đơn {order.TrackingCode} đã thuộc một lô hàng khác." });
+
+                if (order.PickupAreaId == order.DeliveryAreaId)
+                    return Json(new { success = false, message = $"Đơn {order.TrackingCode} là đơn nội vùng, không thể gom lô liên tỉnh." });
+
+                bool validForward = order.Status == OrderStatus.PickupSuccess
+                    && order.PickupAreaId == currentAreaId
+                    && order.DeliveryAreaId == destWarehouse.AreaId;
+
+                bool validReturn = order.Status == OrderStatus.ReadyToReturn
+                    && order.DeliveryAreaId == currentAreaId
+                    && order.PickupAreaId == destWarehouse.AreaId;
+
+                if (!validForward && !validReturn)
+                    return Json(new { success = false, message = $"Đơn {order.TrackingCode} không hợp lệ với tuyến đường hoặc trạng thái hiện tại." });
+            }
+
             int originWarehouseId = 0;
+            var candidateWarehouseIds = orders
+                .Select(o => o.Status == OrderStatus.ReadyToReturn ? o.DeliveryWarehouseId : o.PickupWarehouseId)
+                .Where(wId => wId.HasValue)
+                .Select(wId => wId!.Value)
+                .Distinct()
+                .ToList();
 
-            if (firstOrder!.Status == OrderStatus.ReadyToReturn)
+            if (candidateWarehouseIds.Any())
             {
-                originWarehouseId = firstOrder.DeliveryWarehouseId ?? 0;
-            }
-            else if (firstOrder.Status == OrderStatus.PickupSuccess)
-            {
-                originWarehouseId = firstOrder.PickupWarehouseId ?? 0;
-            }
-
-            // Logic Dự phòng (Fallback) nếu dữ liệu lỗi NULL
-            if (originWarehouseId == 0 && User.IsInRole("Dispatcher"))
-            {
-                var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
-                var defaultWarehouse = await _context.Warehouses.FirstOrDefaultAsync(w => w.AreaId == dispatcher!.AreaId);
-                if (defaultWarehouse != null) originWarehouseId = defaultWarehouse.Id;
+                originWarehouseId = await _context.Warehouses
+                    .Where(w => candidateWarehouseIds.Contains(w.Id) && w.AreaId == currentAreaId)
+                    .Select(w => w.Id)
+                    .FirstOrDefaultAsync();
             }
 
             if (originWarehouseId == 0)
-                return Json(new { success = false, message = "Lỗi hệ thống: Không xác định được kho xuất phát." });
+            {
+                originWarehouseId = await _context.Warehouses
+                    .Where(w => w.AreaId == currentAreaId)
+                    .Select(w => w.Id)
+                    .FirstOrDefaultAsync();
+            }
 
-            // --- TẠO LÔ ---
+            if (originWarehouseId == 0)
+                return Json(new { success = false, message = "Lỗi hệ thống: Không xác định được kho xuất phát tại khu vực hiện tại." });
+
             var batch = new ShipmentBatch
             {
-                BatchCode = $"LO_{DateTime.Now:yyMMdd}_{Guid.NewGuid().ToString().Substring(0, 4).ToUpper()}",
+                BatchCode = $"LO_{DateTime.Now:yyMMdd}_{Guid.NewGuid().ToString("N")[..6].ToUpper()}",
                 OriginWarehouseId = originWarehouseId,
                 DestinationWarehouseId = destinationWarehouseId,
                 ShipperId = shipperId,
@@ -184,20 +266,36 @@ namespace BTLWebVanChuyen.Controllers
             _context.ShipmentBatches.Add(batch);
             await _context.SaveChangesAsync();
 
-            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog { ShipmentBatchId = batch.Id, Status = ShipmentBatchStatus.Created, Note = "Khởi tạo lô hàng", UpdatedBy = user!.UserName });
+            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog
+            {
+                ShipmentBatchId = batch.Id,
+                Status = ShipmentBatchStatus.Created,
+                Note = "Khởi tạo lô hàng",
+                UpdatedBy = userName
+            });
 
-            // Gán lô cho đơn
-            var orders = await _context.Orders.Where(o => orderIds.Contains(o.Id)).ToListAsync();
             foreach (var order in orders)
             {
                 order.ShipmentBatchId = batch.Id;
 
-                // Cập nhật lại kho để khớp dữ liệu (Fix data)
-                if (order.Status == OrderStatus.ReadyToReturn) order.DeliveryWarehouseId = originWarehouseId;
-                else if (order.Status == OrderStatus.PickupSuccess) order.PickupWarehouseId = originWarehouseId;
+                if (order.Status == OrderStatus.ReadyToReturn)
+                    order.DeliveryWarehouseId = originWarehouseId;
+                else if (order.Status == OrderStatus.PickupSuccess)
+                    order.PickupWarehouseId = originWarehouseId;
+
+                _context.OrderLogs.Add(new OrderLog
+                {
+                    OrderId = order.Id,
+                    Status = order.Status,
+                    Time = DateTime.Now,
+                    Note = $"Đóng vào Lô {batch.BatchCode}",
+                    UpdatedBy = userName
+                });
             }
 
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
             return Json(new { success = true, message = "Tạo lô hàng thành công!" });
         }
 
@@ -207,28 +305,35 @@ namespace BTLWebVanChuyen.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> StartTransport(int id)
         {
-            var batch = await _context.ShipmentBatches.Include(b => b.Orders).FirstOrDefaultAsync(b => b.Id == id);
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+
+            var batch = await _context.ShipmentBatches
+                .Include(b => b.OriginWarehouse)
+                .Include(b => b.Orders)
+                .FirstOrDefaultAsync(b => b.Id == id);
 
             // Chỉ cho phép xuất bến khi đang ở trạng thái Created
             if (batch == null || batch.Status != ShipmentBatchStatus.Created) return NotFound();
 
-            // Check quyền: Admin được làm hết, Dispatcher phải đúng kho xuất
-            if (User.IsInRole("Dispatcher"))
+            // Check quyền: Admin được làm hết, Dispatcher phải đúng khu vực kho xuất
+            if (!isAdmin)
             {
-                var user = await _userManager.GetUserAsync(User);
-                var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
-                if (batch.OriginWarehouseId != 0 &&  // (Optional check)
-                                                     // Chúng ta nên check theo Area để linh hoạt hơn
-                     (await _context.Warehouses.FindAsync(batch.OriginWarehouseId))?.AreaId != dispatcher!.AreaId)
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || batch.OriginWarehouse?.AreaId != dispatcher.AreaId.Value)
                 {
-                    // Tuy nhiên, ở bước Create đã lọc đơn theo khu vực rồi nên có thể bỏ qua check chặt chẽ ở đây nếu muốn linh động
+                    return Forbid();
                 }
             }
 
             batch.Status = ShipmentBatchStatus.InTransit;
-            var userName = User.Identity!.Name;
+            var userName = User.Identity?.Name ?? "System";
 
-            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog { ShipmentBatchId = batch.Id, Status = ShipmentBatchStatus.InTransit, Note = "Xe xuất bến", UpdatedBy = userName });
+            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog
+            {
+                ShipmentBatchId = batch.Id,
+                Status = ShipmentBatchStatus.InTransit,
+                Note = "Xe xuất bến",
+                UpdatedBy = userName
+            });
 
             foreach (var order in batch.Orders)
             {
@@ -237,13 +342,27 @@ namespace BTLWebVanChuyen.Controllers
                 {
                     order.Status = OrderStatus.InterAreaTransporting;
                     order.DeliveryWarehouseId = batch.DestinationWarehouseId;
-                    _context.OrderLogs.Add(new OrderLog { OrderId = order.Id, Status = OrderStatus.InterAreaTransporting, Time = DateTime.Now, Note = $"Xuất bến giao đi (Lô {batch.BatchCode})", UpdatedBy = userName });
+                    _context.OrderLogs.Add(new OrderLog
+                    {
+                        OrderId = order.Id,
+                        Status = OrderStatus.InterAreaTransporting,
+                        Time = DateTime.Now,
+                        Note = $"Xuất bến giao đi (Lô {batch.BatchCode})",
+                        UpdatedBy = userName
+                    });
                 }
                 // B. Hoàn về
                 else if (order.Status == OrderStatus.ReadyToReturn)
                 {
                     order.Status = OrderStatus.Returning;
-                    _context.OrderLogs.Add(new OrderLog { OrderId = order.Id, Status = OrderStatus.Returning, Time = DateTime.Now, Note = $"Xe xuất bến hoàn trả (Lô {batch.BatchCode})", UpdatedBy = userName });
+                    _context.OrderLogs.Add(new OrderLog
+                    {
+                        OrderId = order.Id,
+                        Status = OrderStatus.Returning,
+                        Time = DateTime.Now,
+                        Note = $"Xe xuất bến hoàn trả (Lô {batch.BatchCode})",
+                        UpdatedBy = userName
+                    });
                 }
             }
 
@@ -257,6 +376,8 @@ namespace BTLWebVanChuyen.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> CompleteTransport(int id)
         {
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+
             var batch = await _context.ShipmentBatches
                 .Include(b => b.Orders)
                 .Include(b => b.DestinationWarehouse)
@@ -265,21 +386,25 @@ namespace BTLWebVanChuyen.Controllers
             if (batch == null || batch.Status != ShipmentBatchStatus.InTransit) return NotFound();
 
             // Check quyền: Chỉ Dispatcher ở KHO ĐÍCH (hoặc Admin) mới được nhập
-            if (User.IsInRole("Dispatcher"))
+            if (!isAdmin)
             {
-                var user = await _userManager.GetUserAsync(User);
-                var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
-                if (batch.DestinationWarehouse!.AreaId != dispatcher!.AreaId)
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || batch.DestinationWarehouse?.AreaId != dispatcher.AreaId.Value)
                 {
-                    TempData["Error"] = "Bạn không có quyền nhập kho lô này (Sai khu vực).";
-                    return RedirectToAction(nameof(Details), new { id });
+                    return Forbid();
                 }
             }
 
             batch.Status = ShipmentBatchStatus.Completed;
             batch.CompletedAt = DateTime.Now;
+            var userName = User.Identity?.Name ?? "System";
 
-            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog { ShipmentBatchId = batch.Id, Status = ShipmentBatchStatus.Completed, Note = "Nhập kho đích thành công", UpdatedBy = User.Identity!.Name });
+            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog
+            {
+                ShipmentBatchId = batch.Id,
+                Status = ShipmentBatchStatus.Completed,
+                Note = "Nhập kho đích thành công",
+                UpdatedBy = userName
+            });
 
             foreach (var order in batch.Orders)
             {
@@ -287,15 +412,29 @@ namespace BTLWebVanChuyen.Controllers
                 if (order.Status == OrderStatus.InterAreaTransporting)
                 {
                     order.Status = OrderStatus.ArrivedDeliveryHub;
-                    // Giữ ShipmentBatchId
-                    _context.OrderLogs.Add(new OrderLog { OrderId = order.Id, Status = OrderStatus.ArrivedDeliveryHub, Time = DateTime.Now, Note = $"Nhập kho giao (Lô {batch.BatchCode})", UpdatedBy = User.Identity.Name });
+                    _context.OrderLogs.Add(new OrderLog
+                    {
+                        OrderId = order.Id,
+                        Status = OrderStatus.ArrivedDeliveryHub,
+                        Time = DateTime.Now,
+                        Note = $"Nhập kho giao (Lô {batch.BatchCode})",
+                        UpdatedBy = userName
+                    });
                 }
                 // B. Hoàn về -> Về kho gốc (Đích)
                 else if (order.Status == OrderStatus.Returning)
                 {
                     order.Status = OrderStatus.ArrivedPickupTerminal;
+                    order.PickupWarehouseId = batch.DestinationWarehouseId;
                     order.ShipmentBatchId = null; // Giải phóng
-                    _context.OrderLogs.Add(new OrderLog { OrderId = order.Id, Status = OrderStatus.ArrivedPickupTerminal, Time = DateTime.Now, Note = $"Đã hoàn về kho gốc (Lô {batch.BatchCode})", UpdatedBy = User.Identity.Name });
+                    _context.OrderLogs.Add(new OrderLog
+                    {
+                        OrderId = order.Id,
+                        Status = OrderStatus.ArrivedPickupTerminal,
+                        Time = DateTime.Now,
+                        Note = $"Đã hoàn về kho gốc (Lô {batch.BatchCode})",
+                        UpdatedBy = userName
+                    });
                 }
             }
 
@@ -304,7 +443,7 @@ namespace BTLWebVanChuyen.Controllers
         }
 
         // ==========================================
-        // EDIT & DELETE (Thêm mới)
+        // EDIT & DELETE
         // ==========================================
 
         // GET: ShipmentBatch/Edit/5
@@ -312,11 +451,21 @@ namespace BTLWebVanChuyen.Controllers
         {
             if (id == null) return NotFound();
 
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+
             var batch = await _context.ShipmentBatches
                 .Include(b => b.OriginWarehouse)
                 .FirstOrDefaultAsync(b => b.Id == id);
 
             if (batch == null) return NotFound();
+
+            if (!isAdmin)
+            {
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || batch.OriginWarehouse?.AreaId != dispatcher.AreaId.Value)
+                {
+                    return Forbid();
+                }
+            }
 
             // Chỉ cho phép sửa khi lô hàng chưa xuất bến (Status = Created)
             if (batch.Status != ShipmentBatchStatus.Created)
@@ -325,13 +474,11 @@ namespace BTLWebVanChuyen.Controllers
                 return RedirectToAction(nameof(Details), new { id = batch.Id });
             }
 
-            var user = await _userManager.GetUserAsync(User);
-            var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
+            int originAreaId = batch.OriginWarehouse?.AreaId ?? 0;
 
-            // Load lại danh sách kho đích và shipper để chọn lại
             ViewBag.DestWarehouses = await _context.Warehouses
                 .Include(w => w.Area)
-                .Where(w => w.AreaId != dispatcher!.AreaId) // Khác khu vực hiện tại
+                .Where(w => w.AreaId != originAreaId)
                 .ToListAsync();
 
             ViewBag.Shippers = await _context.Employees
@@ -345,12 +492,26 @@ namespace BTLWebVanChuyen.Controllers
         // POST: ShipmentBatch/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, ShipmentBatch batch)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,DestinationWarehouseId,ShipperId")] ShipmentBatch batch)
         {
             if (id != batch.Id) return NotFound();
 
-            var existingBatch = await _context.ShipmentBatches.FindAsync(id);
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+
+            var existingBatch = await _context.ShipmentBatches
+                .Include(b => b.OriginWarehouse)
+                .Include(b => b.Orders)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
             if (existingBatch == null) return NotFound();
+
+            if (!isAdmin)
+            {
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || existingBatch.OriginWarehouse?.AreaId != dispatcher.AreaId.Value)
+                {
+                    return Forbid();
+                }
+            }
 
             if (existingBatch.Status != ShipmentBatchStatus.Created)
             {
@@ -358,30 +519,69 @@ namespace BTLWebVanChuyen.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            int originAreaId = existingBatch.OriginWarehouse?.AreaId ?? 0;
+            var destWarehouse = await _context.Warehouses.FindAsync(batch.DestinationWarehouseId);
+            if (destWarehouse == null || destWarehouse.AreaId == originAreaId)
+            {
+                ModelState.AddModelError("DestinationWarehouseId", "Kho đích không hợp lệ hoặc trùng khu vực xuất phát.");
+            }
+            else if (existingBatch.Orders.Any())
+            {
+                bool hasIncompatibleOrders = existingBatch.Orders.Any(o =>
+                    (o.Status == OrderStatus.ReadyToReturn ? o.PickupAreaId : o.DeliveryAreaId) != destWarehouse.AreaId);
+                if (hasIncompatibleOrders)
+                {
+                    ModelState.AddModelError("DestinationWarehouseId", "Kho đích mới không khớp khu vực đích của các đơn hàng trong lô.");
+                }
+            }
+
+            if (batch.ShipperId.HasValue)
+            {
+                bool validShipper = await _context.Employees.AnyAsync(e => e.Id == batch.ShipperId.Value && e.Role == EmployeeRole.Shipper);
+                if (!validShipper)
+                {
+                    ModelState.AddModelError("ShipperId", "Tài xế được chọn không hợp lệ.");
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                ViewBag.DestWarehouses = await _context.Warehouses
+                    .Include(w => w.Area)
+                    .Where(w => w.AreaId != originAreaId)
+                    .ToListAsync();
+                ViewBag.Shippers = await _context.Employees
+                    .Where(e => e.Role == EmployeeRole.Shipper)
+                    .Include(e => e.User)
+                    .ToListAsync();
+                batch.OriginWarehouse = existingBatch.OriginWarehouse;
+                batch.BatchCode = existingBatch.BatchCode;
+                return View(batch);
+            }
+
             // Cập nhật các trường cho phép sửa
             existingBatch.DestinationWarehouseId = batch.DestinationWarehouseId;
             existingBatch.ShipperId = batch.ShipperId;
 
             // Ghi log sửa đổi
-            var user = await _userManager.GetUserAsync(User);
+            var userName = User.Identity?.Name ?? "System";
             _context.ShipmentBatchLogs.Add(new ShipmentBatchLog
             {
                 ShipmentBatchId = id,
                 Status = existingBatch.Status,
                 Time = DateTime.Now,
                 Note = "Cập nhật thông tin lô hàng",
-                UpdatedBy = user!.UserName
+                UpdatedBy = userName
             });
 
             try
             {
-                _context.Update(existingBatch);
                 await _context.SaveChangesAsync();
                 TempData["Message"] = "Cập nhật lô hàng thành công.";
             }
             catch (DbUpdateConcurrencyException)
             {
-                if (!_context.ShipmentBatches.Any(e => e.Id == id)) return NotFound();
+                if (!await _context.ShipmentBatches.AnyAsync(e => e.Id == id)) return NotFound();
                 else throw;
             }
             return RedirectToAction(nameof(Index));
@@ -392,6 +592,8 @@ namespace BTLWebVanChuyen.Controllers
         {
             if (id == null) return NotFound();
 
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+
             var batch = await _context.ShipmentBatches
                 .Include(b => b.OriginWarehouse)
                 .Include(b => b.DestinationWarehouse)
@@ -400,6 +602,14 @@ namespace BTLWebVanChuyen.Controllers
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (batch == null) return NotFound();
+
+            if (!isAdmin)
+            {
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || batch.OriginWarehouse?.AreaId != dispatcher.AreaId.Value)
+                {
+                    return Forbid();
+                }
+            }
 
             if (batch.Status != ShipmentBatchStatus.Created)
             {
@@ -415,27 +625,40 @@ namespace BTLWebVanChuyen.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var batch = await _context.ShipmentBatches.Include(b => b.Orders).FirstOrDefaultAsync(b => b.Id == id);
-            if (batch != null)
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
+
+            var batch = await _context.ShipmentBatches
+                .Include(b => b.OriginWarehouse)
+                .Include(b => b.Orders)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
+            if (batch == null) return NotFound();
+
+            if (!isAdmin)
             {
-                if (batch.Status != ShipmentBatchStatus.Created)
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || batch.OriginWarehouse?.AreaId != dispatcher.AreaId.Value)
                 {
-                    TempData["Error"] = "Không thể xóa lô hàng đã vận chuyển.";
-                    return RedirectToAction(nameof(Index));
+                    return Forbid();
                 }
-
-                // Khi xóa lô, các đơn hàng trong đó sẽ tự động rời khỏi lô (ShipmentBatchId = null)
-                // do cấu hình OnDelete(DeleteBehavior.SetNull) trong DbContext.
-                // Tuy nhiên, ta nên chắc chắn rằng trạng thái đơn hàng vẫn ổn định (vẫn là PickupSuccess).
-
-                _context.ShipmentBatches.Remove(batch);
-                await _context.SaveChangesAsync();
-                TempData["Message"] = "Đã xóa lô hàng và giải phóng các đơn hàng bên trong.";
             }
+
+            if (batch.Status != ShipmentBatchStatus.Created)
+            {
+                TempData["Error"] = "Không thể xóa lô hàng đã vận chuyển.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            foreach (var order in batch.Orders)
+            {
+                order.ShipmentBatchId = null;
+            }
+
+            _context.ShipmentBatches.Remove(batch);
+            await _context.SaveChangesAsync();
+            TempData["Message"] = "Đã xóa lô hàng và giải phóng các đơn hàng bên trong.";
+
             return RedirectToAction(nameof(Index));
         }
-
-        const int MAX_ORDERS_PER_BATCH = 50; // Thêm hằng số vào đầu class
 
         // ==========================================
         // 1. TRANG THÊM ĐƠN VÀO LÔ CÓ SẴN (AddOrders)
@@ -443,9 +666,7 @@ namespace BTLWebVanChuyen.Controllers
         [HttpGet]
         public async Task<IActionResult> AddOrders(int batchId)
         {
-            var user = await _userManager.GetUserAsync(User);
-            var dispatcher = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user!.Id);
-            if (dispatcher == null) return Forbid();
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
 
             var batch = await _context.ShipmentBatches
                 .Include(b => b.DestinationWarehouse).ThenInclude(w => w!.Area)
@@ -459,6 +680,14 @@ namespace BTLWebVanChuyen.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            if (!isAdmin)
+            {
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || batch.OriginWarehouse?.AreaId != dispatcher.AreaId.Value)
+                {
+                    return Forbid();
+                }
+            }
+
             // Tính toán giới hạn
             int currentOrderCount = batch.Orders.Count;
             ViewBag.MaxToAdd = MAX_ORDERS_PER_BATCH - currentOrderCount;
@@ -468,33 +697,30 @@ namespace BTLWebVanChuyen.Controllers
                 return RedirectToAction(nameof(Details), new { id = batchId });
             }
 
-            // Lấy các ID khu vực cần thiết
             var batchDestAreaId = batch.DestinationWarehouse!.AreaId;
-            var batchOriginAreaId = batch.OriginWarehouse!.AreaId; // Khu vực của Dispatcher hiện tại
+            var batchOriginAreaId = batch.OriginWarehouse!.AreaId;
 
             // LẤY VÀ LỌC CÁC ĐƠN HÀNG PHÙ HỢP ĐỂ THÊM VÀO LÔ (Chỉ đơn liên tỉnh)
             var pendingOrders = await _context.Orders
                 .Include(o => o.DeliveryArea).Include(o => o.PickupArea).Include(o => o.PickupWarehouse)
-                .Where(o => o.ShipmentBatchId == null // Đơn chưa thuộc lô nào
-                         && o.DeliveryAreaId != o.PickupAreaId) // Đơn liên tỉnh
+                .Where(o => o.ShipmentBatchId == null
+                         && o.DeliveryAreaId != o.PickupAreaId)
                 .Where(o =>
-                    // [1] Đơn GIAO ĐI (Forward): Đang ở kho mình VÀ đi đến đích của Lô này
                     (o.Status == OrderStatus.PickupSuccess
                         && o.PickupAreaId == batchOriginAreaId
                         && o.DeliveryAreaId == batchDestAreaId)
                     ||
-                    // [2] Đơn HOÀN VỀ (Return): Đang ở kho mình VÀ về đến đích cuối cùng (PickupArea) của Lô này
                     (o.Status == OrderStatus.ReadyToReturn
-                        && o.DeliveryAreaId == batchOriginAreaId // Đơn nằm ở kho hiện tại (DeliveryArea của chuyến trước)
-                        && o.PickupAreaId == batchDestAreaId)    // Đích cuối cùng là kho lấy cũ
+                        && o.DeliveryAreaId == batchOriginAreaId
+                        && o.PickupAreaId == batchDestAreaId)
                 )
                 .ToListAsync();
 
             ViewBag.BatchId = batchId;
             ViewBag.BatchCode = batch.BatchCode;
-            ViewBag.IsAdding = true; // Báo hiệu View rằng đây là chế độ Add
+            ViewBag.BatchDestination = $"{batch.DestinationWarehouse.Name} ({batch.DestinationWarehouse.Area?.AreaName})";
+            ViewBag.IsAdding = true;
 
-            // Tái sử dụng View Create
             return View("Create", pendingOrders);
         }
 
@@ -505,46 +731,103 @@ namespace BTLWebVanChuyen.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddOrdersToBatch(int batchId, List<int> orderIds)
         {
-            if (orderIds == null || !orderIds.Any()) return Json(new { success = false, message = "Chưa chọn đơn hàng nào." });
+            var (isAdmin, dispatcher) = await GetActorContextAsync();
 
-            var user = await _userManager.GetUserAsync(User);
-            var batch = await _context.ShipmentBatches.Include(b => b.Orders).FirstOrDefaultAsync(b => b.Id == batchId);
+            var distinctOrderIds = orderIds?.Distinct().ToList() ?? new List<int>();
+            if (!distinctOrderIds.Any())
+                return Json(new { success = false, message = "Chưa chọn đơn hàng nào." });
+
+            var userName = User.Identity?.Name ?? "System";
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            var batch = await _context.ShipmentBatches
+                .Include(b => b.OriginWarehouse)
+                .Include(b => b.DestinationWarehouse)
+                .Include(b => b.Orders)
+                .FirstOrDefaultAsync(b => b.Id == batchId);
 
             if (batch == null || batch.Status != ShipmentBatchStatus.Created)
                 return Json(new { success = false, message = "Lô hàng không hợp lệ để thêm đơn." });
 
+            if (!isAdmin)
+            {
+                if (dispatcher == null || !dispatcher.AreaId.HasValue || batch.OriginWarehouse?.AreaId != dispatcher.AreaId.Value)
+                {
+                    return Forbid();
+                }
+            }
+
             // 1. KIỂM TRA GIỚI HẠN
-            if (batch.Orders.Count + orderIds.Count > MAX_ORDERS_PER_BATCH)
+            if (batch.Orders.Count + distinctOrderIds.Count > MAX_ORDERS_PER_BATCH)
             {
                 return Json(new { success = false, message = $"Chỉ có thể thêm tối đa {MAX_ORDERS_PER_BATCH - batch.Orders.Count} đơn nữa vào lô này." });
             }
 
-            // 2. LẤY VÀ CẬP NHẬT ĐƠN
+            // 2. LẤY VÀ XÁC THỰC ĐƠN
             var ordersToAdd = await _context.Orders
-                .Where(o => orderIds.Contains(o.Id) && o.ShipmentBatchId == null)
+                .Where(o => distinctOrderIds.Contains(o.Id))
                 .ToListAsync();
+
+            if (ordersToAdd.Count != distinctOrderIds.Count)
+                return Json(new { success = false, message = "Có đơn hàng không tồn tại trong hệ thống." });
+
+            int batchOriginAreaId = batch.OriginWarehouse!.AreaId;
+            int batchDestAreaId = batch.DestinationWarehouse!.AreaId;
+
+            foreach (var order in ordersToAdd)
+            {
+                if (order.ShipmentBatchId != null)
+                    return Json(new { success = false, message = $"Đơn {order.TrackingCode} đã thuộc một lô hàng khác." });
+
+                if (order.PickupAreaId == order.DeliveryAreaId)
+                    return Json(new { success = false, message = $"Đơn {order.TrackingCode} là đơn nội vùng, không thể thêm vào lô." });
+
+                bool validForward = order.Status == OrderStatus.PickupSuccess
+                    && order.PickupAreaId == batchOriginAreaId
+                    && order.DeliveryAreaId == batchDestAreaId;
+
+                bool validReturn = order.Status == OrderStatus.ReadyToReturn
+                    && order.DeliveryAreaId == batchOriginAreaId
+                    && order.PickupAreaId == batchDestAreaId;
+
+                if (!validForward && !validReturn)
+                    return Json(new { success = false, message = $"Đơn {order.TrackingCode} không phù hợp tuyến đường hoặc trạng thái của lô." });
+            }
 
             int addedCount = 0;
             foreach (var order in ordersToAdd)
             {
-                // Gán Lô mới
                 order.ShipmentBatchId = batch.Id;
 
-                // Cập nhật lại ID kho cho đơn hàng để dữ liệu nhất quán
                 if (order.Status == OrderStatus.ReadyToReturn)
                     order.DeliveryWarehouseId = batch.OriginWarehouseId;
                 else if (order.Status == OrderStatus.PickupSuccess)
                     order.PickupWarehouseId = batch.OriginWarehouseId;
 
-                // Log Đơn hàng
-                _context.OrderLogs.Add(new OrderLog { OrderId = order.Id, Status = order.Status, Note = $"Thêm vào Lô {batch.BatchCode}", UpdatedBy = user!.UserName });
+                _context.OrderLogs.Add(new OrderLog
+                {
+                    OrderId = order.Id,
+                    Status = order.Status,
+                    Time = DateTime.Now,
+                    Note = $"Thêm vào Lô {batch.BatchCode}",
+                    UpdatedBy = userName
+                });
                 addedCount++;
             }
 
-            // Log Lô hàng
-            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog { ShipmentBatchId = batchId, Status = batch.Status, Note = $"Thêm {addedCount} đơn hàng mới vào lô.", UpdatedBy = user!.UserName });
+            _context.ShipmentBatchLogs.Add(new ShipmentBatchLog
+            {
+                ShipmentBatchId = batchId,
+                Status = batch.Status,
+                Time = DateTime.Now,
+                Note = $"Thêm {addedCount} đơn hàng mới vào lô.",
+                UpdatedBy = userName
+            });
 
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
             return Json(new { success = true, message = $"Đã thêm {addedCount} đơn hàng vào lô {batch.BatchCode}." });
         }
     }

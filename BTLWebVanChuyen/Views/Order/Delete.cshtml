@@ -31,11 +31,11 @@
         </div>
 
         <div class="d-flex gap-3">
-            <form asp-action="DeleteConfirmed" method="post" class="flex-grow-1">
+            <form asp-action="Delete" method="post" class="flex-grow-1">
                 <input type="hidden" asp-for="Id" />
                 <button type="submit" class="btn btn-danger w-100 py-3 fw-bold rounded-pill shadow-sm hover-top">Xác nhận Xóa</button>
             </form>
-            <a asp-action="Index" class="btn btn-light flex-grow-1 py-3 fw-bold rounded-pill text-secondary hover-top text-center text-decoration-none">Hủy bỏ</a>
+            <a asp-action="@(User.IsInRole("Customer") ? "MyOrders" : "Index")" class="btn btn-light flex-grow-1 py-3 fw-bold rounded-pill text-secondary hover-top text-center text-decoration-none">Hủy bỏ</a>
         </div>
     </div>
 </div>

@@ -16,39 +16,46 @@
             <div class="card-body p-4">
                 <form asp-action="Edit" method="post">
                     <input type="hidden" asp-for="Order.Id" />
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3 small"></div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Khu vực lấy</label>
                             <select asp-for="Order.PickupAreaId" class="form-select bg-light border-0" id="PickupAreaId" style="height: 50px;"
                                     asp-items="@(new SelectList(Model.pickupAreas, "AreaId", "AreaName", Model.Order.PickupAreaId))"></select>
+                            <span asp-validation-for="Order.PickupAreaId" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Khu vực giao</label>
                             <select asp-for="Order.DeliveryAreaId" class="form-select bg-light border-0" id="DeliveryAreaId" style="height: 50px;"
                                     asp-items="@(new SelectList(Model.deliveryAreas, "AreaId", "AreaName", Model.Order.DeliveryAreaId))"></select>
+                            <span asp-validation-for="Order.DeliveryAreaId" class="text-danger small"></span>
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-bold text-secondary small text-uppercase">Địa chỉ lấy</label>
                         <input asp-for="Order.PickupAddress" class="form-control bg-light border-0" style="height: 50px;" />
+                        <span asp-validation-for="Order.PickupAddress" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-bold text-secondary small text-uppercase">Địa chỉ giao</label>
                         <input asp-for="Order.DeliveryAddress" class="form-control bg-light border-0" style="height: 50px;" />
+                        <span asp-validation-for="Order.DeliveryAddress" class="text-danger small"></span>
                     </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Khoảng cách (km)</label>
-                            <input asp-for="Order.DistanceKm" class="form-control bg-light border-0" id="DistanceKm" type="number" step="0.1" style="height: 50px;" />
+                            <input asp-for="Order.DistanceKm" class="form-control bg-light border-0" id="DistanceKm" type="number" step="0.1" min="0.01" style="height: 50px;" />
+                            <span asp-validation-for="Order.DistanceKm" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Trọng lượng (kg)</label>
-                            <input asp-for="Order.WeightKg" class="form-control bg-light border-0" id="WeightKg" type="number" step="0.1" min="0" style="height: 50px;"
+                            <input asp-for="Order.WeightKg" class="form-control bg-light border-0" id="WeightKg" type="number" step="0.1" min="0.01" style="height: 50px;"
                                    oninput="if(this.value && parseFloat(this.value) < 0) this.value = 0;" />
+                            <span asp-validation-for="Order.WeightKg" class="text-danger small"></span>
                         </div>
                     </div>
 
@@ -56,10 +63,12 @@
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">Tên người nhận</label>
                             <input asp-for="Order.ReceiverName" class="form-control bg-light border-0" style="height: 50px;" />
+                            <span asp-validation-for="Order.ReceiverName" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-secondary small text-uppercase">SĐT người nhận</label>
                             <input asp-for="Order.ReceiverPhone" class="form-control bg-light border-0" style="height: 50px;" />
+                            <span asp-validation-for="Order.ReceiverPhone" class="text-danger small"></span>
                         </div>
                     </div>
 
@@ -71,21 +80,22 @@
                                 <label class="form-label fw-bold text-secondary small text-uppercase">Người trả cước</label>
                                 <select asp-for="Order.Payer" class="form-select bg-light border-0" id="PayerSelectEdit" style="height: 50px;"
                                         asp-items="Html.GetEnumSelectList<PayerType>()"></select>
+                                <span asp-validation-for="Order.Payer" class="text-danger small"></span>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-bold text-secondary small text-uppercase">Hình thức thanh toán</label>
                                 <select asp-for="Order.PaymentMethod" class="form-select bg-light border-0" id="PaymentMethodEdit" style="height: 50px;">
                                     <option value="COD">Thanh toán khi nhận hàng (COD)</option>
-                                    <option value="Online">Thanh toán Online (VNPay)</option>
+                                    <option value="Online">Thanh toán Online (Ví điện tử)</option>
                                 </select>
-                                <script>document.addEventListener('DOMContentLoaded', function() {document.getElementById('PaymentMethodEdit').value = '@Model.Order.PaymentMethod';});</script>
+                                <span asp-validation-for="Order.PaymentMethod" class="text-danger small"></span>
                             </div>
                         </div>
                     }
 
                     <div class="bg-warning bg-opacity-10 p-4 rounded-4 mb-4 text-center border border-warning border-opacity-25">
                         <h6 class="text-uppercase text-dark fw-bold mb-2">Tổng phí cập nhật</h6>
-                        <input id="TotalPrice" class="form-control-plaintext text-center fw-bold display-6 text-dark" readonly value="@Model.Order.TotalPrice.ToString("N0")" />
+                        <input id="TotalPrice" class="form-control-plaintext text-center fw-bold display-6 text-dark" readonly value="@Model.Order.TotalPrice.ToString("N0") VNĐ" />
                     </div>
 
                     <div class="d-flex gap-3">
@@ -114,21 +124,43 @@
 
             let total = 0;
 
-            // Chỉ tính khi có bảng giá cho cả 2 khu vực VÀ distance > 0 VÀ weight > 0
             if (pickup && delivery && distance > 0 && weight > 0) {
-                total = pickup.BasePrice + delivery.BasePrice;
-                total += distance * (pickup.PricePerKm + delivery.PricePerKm);
-                total += weight * (pickup.WeightPrice + delivery.WeightPrice);
-            } else {
-                total = 0;
+                const factor = (pickupId === deliveryId) ? 0.20 : 0.50;
+                const rawTotal = delivery.BasePrice + distance * delivery.PricePerKm + weight * delivery.WeightPrice;
+                const scaled = Math.round(rawTotal * factor * 100) / 100;
+                total = Math.ceil(scaled / 1000) * 1000;
             }
 
-            document.getElementById("TotalPrice").value = total.toLocaleString();
+            document.getElementById("TotalPrice").value = total.toLocaleString() + " VNĐ";
+        }
+
+        function updateEditPaymentOptions() {
+            const payerSelect = document.getElementById("PayerSelectEdit");
+            const methodSelect = document.getElementById("PaymentMethodEdit");
+            if (!payerSelect || !methodSelect) return;
+
+            const onlineOption = methodSelect.querySelector('option[value="Online"]');
+            if (payerSelect.value === '2') {
+                methodSelect.value = 'COD';
+                if (onlineOption) onlineOption.disabled = true;
+                methodSelect.setAttribute('disabled', 'disabled');
+            } else {
+                if (onlineOption) onlineOption.disabled = false;
+                methodSelect.removeAttribute('disabled');
+            }
         }
 
         document.getElementById("PickupAreaId").addEventListener("change", calculateTotal);
         document.getElementById("DeliveryAreaId").addEventListener("change", calculateTotal);
         document.getElementById("DistanceKm").addEventListener("input", calculateTotal);
         document.getElementById("WeightKg").addEventListener("input", calculateTotal);
+
+        const payerEditEl = document.getElementById("PayerSelectEdit");
+        if (payerEditEl) {
+            payerEditEl.addEventListener("change", updateEditPaymentOptions);
+            updateEditPaymentOptions();
+        }
+
+        calculateTotal();
     </script>
 }
