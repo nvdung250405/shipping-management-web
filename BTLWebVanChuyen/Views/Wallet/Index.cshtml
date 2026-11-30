@@ -12,10 +12,10 @@
                     <h5 class="text-uppercase opacity-75 mb-1">Số dư hiện tại</h5>
                     <h2 class="display-6 fw-bold mb-0">@Model.Balance.ToString("N0") đ</h2>
                     <div class="mt-4">
-                        <button class="btn btn-light rounded-pill px-4 fw-bold text-primary shadow-sm">
+                        <button type="button" class="btn btn-light rounded-pill px-4 fw-bold text-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#depositModal">
                             <i class="fa-solid fa-plus me-2"></i>Nạp tiền
                         </button>
-                        <button class="btn btn-outline-light rounded-pill px-4 fw-bold ms-2">
+                        <button type="button" class="btn btn-outline-light rounded-pill px-4 fw-bold ms-2" data-bs-toggle="modal" data-bs-target="#withdrawModal">
                             <i class="fa-solid fa-money-bill-transfer me-2"></i>Rút tiền
                         </button>
                     </div>
@@ -55,6 +55,14 @@
                                                 {
                                                     <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill">Trừ COD</span>
                                                 }
+                                                else if (item.Type == "DEPOSIT")
+                                                {
+                                                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">Nạp tiền</span>
+                                                }
+                                                else if (item.Type == "WITHDRAW")
+                                                {
+                                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill">Rút tiền</span>
+                                                }
                                                 else
                                                 {
                                                     <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill">@item.Type</span>
@@ -88,3 +96,97 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Nạp tiền -->
+<div class="modal fade" id="depositModal" tabindex="-1" aria-labelledby="depositModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form asp-action="Deposit" method="post" class="needs-validation" novalidate>
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold text-primary" id="depositModalLabel">
+                        <i class="fa-solid fa-circle-plus me-2"></i>Nạp tiền vào ví
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label for="depositAmount" class="form-label fw-bold text-secondary small text-uppercase">Số tiền nạp (VNĐ)</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="depositAmount" name="amount" min="1" max="100000000" step="any" placeholder="Nhập số tiền (tối đa 100.000.000)" required />
+                            <span class="input-group-text">đ</span>
+                        </div>
+                        <div class="invalid-feedback">Vui lòng nhập số tiền hợp lệ từ 1 đến 100.000.000 đ.</div>
+                    </div>
+                    <div class="mb-0">
+                        <label for="depositDescription" class="form-label fw-bold text-secondary small text-uppercase">Ghi chú (tùy chọn)</label>
+                        <input type="text" class="form-control" id="depositDescription" name="description" maxlength="500" placeholder="VD: Nạp tiền qua chuyển khoản" />
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                        <i class="fa-solid fa-check me-2"></i>Xác nhận nạp
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Rút tiền -->
+<div class="modal fade" id="withdrawModal" tabindex="-1" aria-labelledby="withdrawModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form asp-action="Withdraw" method="post" class="needs-validation" novalidate>
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold text-danger" id="withdrawModalLabel">
+                        <i class="fa-solid fa-money-bill-transfer me-2"></i>Rút tiền từ ví
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-light border rounded-3 mb-3 py-2">
+                        <small class="text-muted">Số dư khả dụng:</small>
+                        <strong class="text-primary ms-1">@Model.Balance.ToString("N0") đ</strong>
+                    </div>
+                    <div class="mb-3">
+                        <label for="withdrawAmount" class="form-label fw-bold text-secondary small text-uppercase">Số tiền rút (VNĐ)</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="withdrawAmount" name="amount" min="1" max="100000000" step="any" placeholder="Nhập số tiền muốn rút" required />
+                            <span class="input-group-text">đ</span>
+                        </div>
+                        <div class="invalid-feedback">Vui lòng nhập số tiền hợp lệ từ 1 đến 100.000.000 đ.</div>
+                    </div>
+                    <div class="mb-0">
+                        <label for="withdrawDescription" class="form-label fw-bold text-secondary small text-uppercase">Ghi chú (tùy chọn)</label>
+                        <input type="text" class="form-control" id="withdrawDescription" name="description" maxlength="500" placeholder="VD: Rút tiền về tài khoản ngân hàng" />
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                        <i class="fa-solid fa-check me-2"></i>Xác nhận rút
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+            var forms = document.querySelectorAll('.needs-validation');
+            Array.prototype.slice.call(forms).forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
+            });
+        })();
+    </script>
+}

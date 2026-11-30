@@ -116,9 +116,10 @@
         dailyChart.render();
 
         // Pie chart for status
-        var totalDelivered = deliveredOrders.reduce((a,b)=>a+b,0);
-        var totalFailed = failedOrders.reduce((a,b)=>a+b,0);
-        var totalPending = totalOrders.reduce((a,b,i)=>a+b-(deliveredOrders[i]+failedOrders[i]),0);
+        var totalDelivered = deliveredOrders.reduce((a, b) => a + b, 0);
+        var totalFailed = failedOrders.reduce((a, b) => a + b, 0);
+        var totalAll = totalOrders.reduce((a, b) => a + b, 0);
+        var totalPending = Math.max(0, totalAll - totalDelivered - totalFailed);
 
         var statusChartOptions = {
             chart: { type: 'donut', height: 300 },

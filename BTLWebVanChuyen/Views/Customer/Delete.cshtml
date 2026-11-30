@@ -11,9 +11,9 @@
             </div>
             <h3 class="fw-bold text-dark">Xóa Tài Khoản?</h3>
             <p class="text-muted px-4">Hành động này sẽ xóa toàn bộ thông tin và tài khoản đăng nhập của khách hàng này. Không thể hoàn tác.</p>
-            @if (ViewBag.Error != null)
+            @if (TempData["Error"] != null)
             {
-                <div class="alert alert-danger">@ViewBag.Error</div>
+                <div class="alert alert-danger">@TempData["Error"]</div>
             }
         </div>
 

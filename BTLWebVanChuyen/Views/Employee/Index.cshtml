@@ -31,11 +31,14 @@
                 </select>
             </div>
             @* Lọc Vai trò *@
+            @{
+                var selectedRole = ViewData["FilterRole"]?.ToString() ?? string.Empty;
+            }
             <div class="col-md-2">
                 <select name="filterRole" class="form-select">
                     <option value="">-- Tất cả Vai trò --</option>
-                    <option value="1">Dispatcher</option>
-                    <option value="2">Shipper</option>
+                    <option value="1" selected="@(selectedRole == "1")">Dispatcher</option>
+                    <option value="2" selected="@(selectedRole == "2")">Shipper</option>
                 </select>
             </div>
             @* Nút Lọc *@
@@ -104,11 +107,9 @@
                             </td>
                             <td class="pe-4 text-center">
                                 <div class="btn-group shadow-sm">
-                                    <div class="btn-group shadow-sm">
-                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-light text-warning" title="Sửa"><i class="fa-solid fa-pen-to-square"></i></a>
-                                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-light text-info" title="Chi tiết"><i class="fa-solid fa-circle-info"></i></a>
-                                        <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-light text-danger" title="Xóa"><i class="fa-solid fa-trash-can"></i></a>
-                                    </div>
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-light text-warning" title="Sửa"><i class="fa-solid fa-pen-to-square"></i></a>
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-light text-info" title="Chi tiết"><i class="fa-solid fa-circle-info"></i></a>
+                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-light text-danger" title="Xóa"><i class="fa-solid fa-trash-can"></i></a>
                                 </div>
                             </td>
                         </tr>

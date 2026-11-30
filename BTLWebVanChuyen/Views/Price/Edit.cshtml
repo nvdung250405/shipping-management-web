@@ -15,7 +15,6 @@
 
             <div class="card-body p-4 pt-2">
                 <form asp-action="Edit" method="post">
-                    @Html.AntiForgeryToken()
                     <div asp-validation-summary="ModelOnly" class="text-danger mb-3 small"></div>
                     <input type="hidden" asp-for="Id" />
 
@@ -29,7 +28,7 @@
                         <label class="form-label fw-bold text-secondary small text-uppercase">Giá mở cửa</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-door-open text-muted"></i></span>
-                            <input asp-for="BasePrice" class="form-control bg-light border-start-0" type="number" />
+                            <input asp-for="BasePrice" class="form-control bg-light border-start-0" type="number" min="0" step="any" />
                             <span class="input-group-text bg-light">đ</span>
                         </div>
                         <span asp-validation-for="BasePrice" class="text-danger small"></span>
@@ -39,7 +38,7 @@
                         <label class="form-label fw-bold text-secondary small text-uppercase">Đơn giá Km</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-road text-muted"></i></span>
-                            <input asp-for="PricePerKm" class="form-control bg-light border-start-0" type="number" />
+                            <input asp-for="PricePerKm" class="form-control bg-light border-start-0" type="number" min="0" step="any" />
                             <span class="input-group-text bg-light">đ/km</span>
                         </div>
                         <span asp-validation-for="PricePerKm" class="text-danger small"></span>
@@ -49,7 +48,7 @@
                         <label class="form-label fw-bold text-secondary small text-uppercase">Đơn giá Khối lượng</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-weight-hanging text-muted"></i></span>
-                            <input asp-for="WeightPrice" class="form-control bg-light border-start-0" type="number" />
+                            <input asp-for="WeightPrice" class="form-control bg-light border-start-0" type="number" min="0" step="any" />
                             <span class="input-group-text bg-light">đ/kg</span>
                         </div>
                         <span asp-validation-for="WeightPrice" class="text-danger small"></span>

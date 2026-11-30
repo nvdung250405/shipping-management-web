@@ -49,16 +49,18 @@
                         <div class="ms-2 me-auto flex-grow-1">
                             @if (n.OrderId.HasValue)
                             {
-                                <a asp-controller="Notification" asp-action="ViewOrder" asp-route-id="@n.NotificationId" 
-                                   class="text-decoration-none text-dark d-block notification-link">
-                                    <div class="fw-bold">
-                                        @(n.IsRead ? "" : "[Mới] ") @n.Message
-                                    </div>
-                                    <small class="text-muted">@n.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
-                                    <small class="text-primary d-block mt-1">
-                                        <i class="fa-solid fa-arrow-right me-1"></i>Xem chi tiết đơn hàng
-                                    </small>
-                                </a>
+                                <form asp-controller="Notification" asp-action="ViewOrder" method="post" class="m-0">
+                                    <input type="hidden" name="id" value="@n.NotificationId" />
+                                    <button type="submit" class="btn btn-link text-start p-0 text-decoration-none text-dark d-block w-100 notification-link">
+                                        <span class="fw-bold d-block">
+                                            @(n.IsRead ? "" : "[Mới] ") @n.Message
+                                        </span>
+                                        <small class="text-muted">@n.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                                        <small class="text-primary d-block mt-1">
+                                            <i class="fa-solid fa-arrow-right me-1"></i>Xem chi tiết đơn hàng
+                                        </small>
+                                    </button>
+                                </form>
                             }
                             else
                             {

@@ -12,15 +12,32 @@ namespace BTLWebVanChuyen.Controllers
     public class ReportController : Controller
     {
         private readonly ApplicationDbContext _context;
+
         public ReportController(ApplicationDbContext context)
         {
             _context = context;
         }
 
-        public IActionResult Index()
+        private IQueryable<Order> ApplyDateRangeFilter(DateTime? fromDate, DateTime? toDate)
         {
-            return View();
+            var query = _context.Orders.AsNoTracking().AsQueryable();
+
+            if (fromDate.HasValue)
+            {
+                var startDate = fromDate.Value.Date;
+                query = query.Where(o => o.CreatedAt >= startDate);
+            }
+
+            if (toDate.HasValue)
+            {
+                var endExclusive = toDate.Value.Date.AddDays(1);
+                query = query.Where(o => o.CreatedAt < endExclusive);
+            }
+
+            return query;
         }
+
+        public IActionResult Index() => RedirectToAction(nameof(SummaryReport));
 
         // Báo cáo theo ngày
         public async Task<IActionResult> DailyReport(DateTime? fromDate, DateTime? toDate)
@@ -28,86 +45,176 @@ namespace BTLWebVanChuyen.Controllers
             ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
             ViewBag.ToDate = toDate?.ToString("yyyy-MM-dd");
 
-            var query = _context.Orders.AsQueryable();
+            var query = ApplyDateRangeFilter(fromDate, toDate);
 
-            if (fromDate.HasValue)
-                query = query.Where(o => o.CreatedAt.Date >= fromDate.Value.Date);
-            if (toDate.HasValue)
-                query = query.Where(o => o.CreatedAt.Date <= toDate.Value.Date);
-
-            var dailyData = await query
+            var rawDaily = await query
                 .GroupBy(o => o.CreatedAt.Date)
-                .Select(g => new DailyReportViewModel
+                .Select(g => new
                 {
                     ReportDate = g.Key,
                     TotalOrders = g.Count(),
                     DeliveredOrders = g.Count(o => o.Status == OrderStatus.Delivered),
-                    FailedOrders = g.Count(o => o.Status == OrderStatus.Cancelled),
-                    TotalRevenue = g.Where(o => o.Status == OrderStatus.Delivered).Sum(o => o.TotalPrice),
-                    CODOrders = g.Count(o => o.PaymentMethod == "COD"),
-                    OnlineOrders = g.Count(o => o.PaymentMethod == "Online")
+                    FailedOrders = g.Count(o =>
+                        o.Status == OrderStatus.Cancelled ||
+                        o.Status == OrderStatus.PickupFailed ||
+                        o.Status == OrderStatus.DeliveryFailed ||
+                        o.Status == OrderStatus.Returned ||
+                        o.Status == OrderStatus.ReturnFailed),
+                    TotalRevenue = g.Sum(o =>
+                        o.Status == OrderStatus.Delivered && o.PaymentStatus == PaymentStatus.Paid
+                            ? (double)o.TotalPrice
+                            : 0.0),
+                    CODOrders = g.Count(o => o.Status != OrderStatus.Cancelled && o.PaymentMethod == "COD"),
+                    OnlineOrders = g.Count(o => o.Status != OrderStatus.Cancelled && o.PaymentMethod == "Online")
                 })
                 .OrderBy(r => r.ReportDate)
                 .ToListAsync();
 
+            var dailyData = rawDaily.Select(r => new DailyReportViewModel
+            {
+                ReportDate = r.ReportDate,
+                TotalOrders = r.TotalOrders,
+                DeliveredOrders = r.DeliveredOrders,
+                FailedOrders = r.FailedOrders,
+                TotalRevenue = (decimal)r.TotalRevenue,
+                CODOrders = r.CODOrders,
+                OnlineOrders = r.OnlineOrders
+            }).ToList();
+
             return View(dailyData);
         }
-
 
         // Báo cáo theo khu vực
         public async Task<IActionResult> AreaReport()
         {
-            var data = await _context.Orders
-                .Include(o => o.PickupArea)
-                .GroupBy(o => o.PickupArea.AreaName)
-                .Select(g => new AreaReportViewModel
+            var rawArea = await _context.Orders
+                .AsNoTracking()
+                .GroupBy(o => new { o.PickupAreaId, o.PickupArea.AreaName })
+                .Select(g => new
                 {
-                    AreaName = g.Key,
+                    AreaName = g.Key.AreaName,
                     TotalOrders = g.Count(),
                     DeliveredOrders = g.Count(o => o.Status == OrderStatus.Delivered),
-                    FailedOrders = g.Count(o => o.Status == OrderStatus.Cancelled),
-                    CODOrders = g.Count(o => o.PaymentMethod == "COD"),
-                    OnlineOrders = g.Count(o => o.PaymentMethod == "Online"),
-                    TotalRevenue = g.Where(o => o.Status == OrderStatus.Delivered).Sum(o => o.TotalPrice)
+                    FailedOrders = g.Count(o =>
+                        o.Status == OrderStatus.Cancelled ||
+                        o.Status == OrderStatus.PickupFailed ||
+                        o.Status == OrderStatus.DeliveryFailed ||
+                        o.Status == OrderStatus.Returned ||
+                        o.Status == OrderStatus.ReturnFailed),
+                    TotalRevenue = g.Sum(o =>
+                        o.Status == OrderStatus.Delivered && o.PaymentStatus == PaymentStatus.Paid
+                            ? (double)o.TotalPrice
+                            : 0.0),
+                    CODOrders = g.Count(o => o.Status != OrderStatus.Cancelled && o.PaymentMethod == "COD"),
+                    OnlineOrders = g.Count(o => o.Status != OrderStatus.Cancelled && o.PaymentMethod == "Online"),
+                    PaidOrders = g.Count(o => o.PaymentStatus == PaymentStatus.Paid),
+                    UnpaidOrders = g.Count(o => o.PaymentStatus == PaymentStatus.Unpaid),
+                    NonCancelledCount = g.Count(o => o.Status != OrderStatus.Cancelled),
+                    NonCancelledWeightSum = g.Sum(o => o.Status != OrderStatus.Cancelled ? (double)o.WeightKg : 0.0),
+                    NonCancelledDistanceSum = g.Sum(o => o.Status != OrderStatus.Cancelled ? (double)o.DistanceKm : 0.0)
                 })
+                .OrderBy(a => a.AreaName)
                 .ToListAsync();
+
+            var data = rawArea.Select(a => new AreaReportViewModel
+            {
+                AreaName = a.AreaName,
+                TotalOrders = a.TotalOrders,
+                DeliveredOrders = a.DeliveredOrders,
+                FailedOrders = a.FailedOrders,
+                TotalRevenue = (decimal)a.TotalRevenue,
+                CODOrders = a.CODOrders,
+                OnlineOrders = a.OnlineOrders,
+                PaidOrders = a.PaidOrders,
+                UnpaidOrders = a.UnpaidOrders,
+                AvgWeight = a.NonCancelledCount > 0 ? (decimal)(a.NonCancelledWeightSum / a.NonCancelledCount) : 0m,
+                AvgDistance = a.NonCancelledCount > 0 ? (decimal)(a.NonCancelledDistanceSum / a.NonCancelledCount) : 0m,
+                SuccessRate = a.TotalOrders > 0 ? a.DeliveredOrders * 100.0 / a.TotalOrders : 0.0,
+                FailRate = a.TotalOrders > 0 ? a.FailedOrders * 100.0 / a.TotalOrders : 0.0
+            }).ToList();
 
             return View(data);
         }
 
         // Báo cáo tổng quan
-        public async Task<IActionResult> SummaryReport()
+        public async Task<IActionResult> SummaryReport(DateTime? fromDate, DateTime? toDate)
         {
-            var orders = await _context.Orders.ToListAsync();
-            var totalOrders = orders.Count;
-            var deliveredOrders = orders.Count(o => o.Status == OrderStatus.Delivered);
-            var failedOrders = orders.Count(o => o.Status == OrderStatus.Cancelled);
+            ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
+            ViewBag.ToDate = toDate?.ToString("yyyy-MM-dd");
 
-            var summary = new SummaryReportViewModel
+            var query = ApplyDateRangeFilter(fromDate, toDate);
+
+            var aggregated = await query
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    TotalOrders = g.Count(),
+                    DeliveredOrders = g.Count(o => o.Status == OrderStatus.Delivered),
+                    FailedOrders = g.Count(o =>
+                        o.Status == OrderStatus.Cancelled ||
+                        o.Status == OrderStatus.PickupFailed ||
+                        o.Status == OrderStatus.DeliveryFailed ||
+                        o.Status == OrderStatus.Returned ||
+                        o.Status == OrderStatus.ReturnFailed),
+                    PendingOrders = g.Count(o => o.Status == OrderStatus.Pending),
+                    TotalRevenue = g.Sum(o =>
+                        o.Status == OrderStatus.Delivered && o.PaymentStatus == PaymentStatus.Paid
+                            ? (double)o.TotalPrice
+                            : 0.0),
+                    CODOrders = g.Count(o => o.Status != OrderStatus.Cancelled && o.PaymentMethod == "COD"),
+                    OnlineOrders = g.Count(o => o.Status != OrderStatus.Cancelled && o.PaymentMethod == "Online"),
+                    PaidOrders = g.Count(o => o.PaymentStatus == PaymentStatus.Paid),
+                    UnpaidOrders = g.Count(o => o.PaymentStatus == PaymentStatus.Unpaid),
+                    NonCancelledCount = g.Count(o => o.Status != OrderStatus.Cancelled),
+                    NonCancelledWeightSum = g.Sum(o => o.Status != OrderStatus.Cancelled ? (double)o.WeightKg : 0.0),
+                    NonCancelledDistanceSum = g.Sum(o => o.Status != OrderStatus.Cancelled ? (double)o.DistanceKm : 0.0)
+                })
+                .FirstOrDefaultAsync();
+
+            var summary = new SummaryReportViewModel();
+            if (aggregated != null)
             {
-                TotalOrders = totalOrders,
-                DeliveredOrders = deliveredOrders,
-                FailedOrders = failedOrders,
-                TotalRevenue = orders.Where(o => o.Status == OrderStatus.Delivered).Sum(o => o.TotalPrice),
+                summary.TotalOrders = aggregated.TotalOrders;
+                summary.DeliveredOrders = aggregated.DeliveredOrders;
+                summary.FailedOrders = aggregated.FailedOrders;
+                summary.PendingOrders = aggregated.PendingOrders;
+                summary.InTransitOrders = Math.Max(0, aggregated.TotalOrders - aggregated.DeliveredOrders - aggregated.FailedOrders - aggregated.PendingOrders);
+                summary.TotalRevenue = (decimal)aggregated.TotalRevenue;
+                summary.CODOrders = aggregated.CODOrders;
+                summary.OnlineOrders = aggregated.OnlineOrders;
+                summary.PaidOrders = aggregated.PaidOrders;
+                summary.UnpaidOrders = aggregated.UnpaidOrders;
+                summary.AvgWeight = aggregated.NonCancelledCount > 0
+                    ? (decimal)(aggregated.NonCancelledWeightSum / aggregated.NonCancelledCount)
+                    : 0m;
+                summary.AvgDistance = aggregated.NonCancelledCount > 0
+                    ? (decimal)(aggregated.NonCancelledDistanceSum / aggregated.NonCancelledCount)
+                    : 0m;
+                summary.SuccessRate = aggregated.TotalOrders > 0
+                    ? aggregated.DeliveredOrders * 100.0 / aggregated.TotalOrders
+                    : 0.0;
+                summary.FailRate = aggregated.TotalOrders > 0
+                    ? aggregated.FailedOrders * 100.0 / aggregated.TotalOrders
+                    : 0.0;
+            }
 
-                CODOrders = orders.Count(o => o.PaymentMethod == "COD"),
-                OnlineOrders = orders.Count(o => o.PaymentMethod == "Online"),
-                PaidOrders = orders.Count(o => o.PaymentStatus == PaymentStatus.Paid),
-                UnpaidOrders = orders.Count(o => o.PaymentStatus == PaymentStatus.Unpaid),
-                PendingOrders = orders.Count(o => o.Status == OrderStatus.Pending),
-                AvgWeight = orders.Any() ? (decimal)orders.Average(o => o.WeightKg) : 0,
-                AvgDistance = orders.Any() ? (decimal)orders.Average(o => o.DistanceKm) : 0,
-
-                SuccessRate = totalOrders > 0 ? deliveredOrders * 100.0 / totalOrders : 0,
-                FailRate = totalOrders > 0 ? failedOrders * 100.0 / totalOrders : 0
-            };
-
-            // Nếu muốn chart doanh thu theo ngày, tạo ViewBag
-            var dailyGroups = orders
-                .Where(o => o.Status == OrderStatus.Delivered)
+            var dailyGroupsRaw = await query
+                .Where(o => o.Status == OrderStatus.Delivered && o.PaymentStatus == PaymentStatus.Paid)
                 .GroupBy(o => o.CreatedAt.Date)
-                .OrderBy(g => g.Key)
-                .Select(g => new { Date = g.Key.ToString("dd/MM/yyyy"), Revenue = g.Sum(x => x.TotalPrice) })
+                .Select(g => new
+                {
+                    Date = g.Key,
+                    Revenue = g.Sum(x => (double)x.TotalPrice)
+                })
+                .OrderBy(g => g.Date)
+                .ToListAsync();
+
+            var dailyGroups = dailyGroupsRaw
+                .Select(g => new
+                {
+                    Date = g.Date.ToString("dd/MM/yyyy"),
+                    Revenue = (decimal)g.Revenue
+                })
                 .ToList();
 
             ViewBag.DailyLabelsJson = JsonSerializer.Serialize(dailyGroups.Select(g => g.Date));
@@ -115,6 +222,5 @@ namespace BTLWebVanChuyen.Controllers
 
             return View(summary);
         }
-
     }
 }

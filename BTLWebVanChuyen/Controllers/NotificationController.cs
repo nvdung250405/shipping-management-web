@@ -26,9 +26,10 @@ namespace BTLWebVanChuyen.Controllers
             if (user == null) return Challenge();
 
             var notifications = await _context.Notifications
+                .AsNoTracking()
                 .Where(n => n.UserId == user.Id)
                 .OrderByDescending(n => n.CreatedAt)
-                .Take(50)
+                .ThenByDescending(n => n.NotificationId)
                 .ToListAsync();
 
             return View(notifications);
@@ -93,8 +94,31 @@ namespace BTLWebVanChuyen.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // Chuyển đến chi tiết đơn hàng từ thông báo
+        // Chuyển đến chi tiết đơn hàng từ thông báo (GET chỉ đọc, không thay đổi trạng thái)
+        [HttpGet]
         public async Task<IActionResult> ViewOrder(int id)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var noti = await _context.Notifications
+                .AsNoTracking()
+                .FirstOrDefaultAsync(n => n.NotificationId == id && n.UserId == user.Id);
+
+            if (noti == null) return NotFound();
+
+            if (noti.OrderId.HasValue)
+            {
+                return RedirectToAction("Details", "Order", new { id = noti.OrderId.Value });
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Đánh dấu đã đọc và chuyển đến chi tiết đơn hàng qua POST
+        [HttpPost, ActionName("ViewOrder")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ViewOrderPost(int id)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
@@ -104,20 +128,17 @@ namespace BTLWebVanChuyen.Controllers
 
             if (noti == null) return NotFound();
 
-            // Đánh dấu thông báo đã đọc nếu chưa đọc
             if (!noti.IsRead)
             {
                 noti.IsRead = true;
                 await _context.SaveChangesAsync();
             }
 
-            // Nếu thông báo có liên quan đến đơn hàng, chuyển đến chi tiết đơn hàng
             if (noti.OrderId.HasValue)
             {
                 return RedirectToAction("Details", "Order", new { id = noti.OrderId.Value });
             }
 
-            // Nếu không có đơn hàng liên quan, quay về trang thông báo
             return RedirectToAction(nameof(Index));
         }
     }
