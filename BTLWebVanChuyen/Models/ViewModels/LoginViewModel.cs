@@ -4,11 +4,13 @@ namespace BTLWebVanChuyen.ViewModels
 {
     public class LoginViewModel
     {
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Vui lòng nhập email.")]
+        [EmailAddress(ErrorMessage = "Email không đúng định dạng.")]
+        [MaxLength(256, ErrorMessage = "Email tối đa 256 ký tự.")]
         public string Email { get; set; } = string.Empty;
 
-        [Required]
+        [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+        [MaxLength(100, ErrorMessage = "Mật khẩu tối đa 100 ký tự.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
 

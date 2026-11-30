@@ -10,7 +10,9 @@ namespace BTLWebVanChuyen.Models
         [Display(Name = "Đã thanh toán")]
         Paid = 2,
         [Display(Name = "Đang chờ thanh toán Online")]
-        ProcessingOnline = 3
+        ProcessingOnline = 3,
+        [Display(Name = "Đã hoàn tiền")]
+        Refunded = 4
     }
 
     // === Người trả phí vận chuyển ===

@@ -1,5 +1,4 @@
 ﻿using BTLWebVanChuyen.Models;
-using BTLWebVanChuyen.Utility;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,28 +6,31 @@ namespace BTLWebVanChuyen.Data
 {
     public static class DbInitializer
     {
-        public static async Task InitializeAsync(IServiceProvider serviceProvider)
+        public static async Task InitializeAsync(IServiceProvider serviceProvider, bool seedDemoData = false)
         {
-            using var scope = serviceProvider.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+            var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
+            var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-            // 1. Cập nhật Database
+            // 1. Cập nhật Database (fail-fast nếu lỗi migration)
             await context.Database.MigrateAsync();
 
-            // 2. Seed Roles
+            // 2. Seed Roles (luôn chạy ở mọi môi trường)
             string[] roles = { "Admin", "Dispatcher", "Shipper", "Customer" };
             foreach (var role in roles)
             {
                 if (!await roleManager.RoleExistsAsync(role))
                 {
-                    await roleManager.CreateAsync(new IdentityRole(role));
+                    var roleResult = await roleManager.CreateAsync(new IdentityRole(role));
+                    EnsureIdentitySucceeded(roleResult, $"Tạo role '{role}'");
                 }
             }
 
+            if (!seedDemoData)
+                return;
+
             // 3. Seed Admin
-            var adminEmail = "admin@webvanchuyen.com";
+            const string adminEmail = "admin@webvanchuyen.com";
             if (await userManager.FindByEmailAsync(adminEmail) == null)
             {
                 var adminUser = new ApplicationUser
@@ -38,25 +40,25 @@ namespace BTLWebVanChuyen.Data
                     FullName = "Quản Trị Viên Hệ Thống",
                     PhoneNumber = "0988888888",
                     EmailConfirmed = true,
-                    IsCustomer = false
+                    IsCustomer = false,
+                    IsEmployee = false
                 };
-                var result = await userManager.CreateAsync(adminUser, "Admin@123");
-                if (result.Succeeded) await userManager.AddToRoleAsync(adminUser, "Admin");
+                await CreateUserWithRoleAsync(userManager, adminUser, "Admin@123", "Admin");
             }
 
             // 4. Seed Areas (3 Khu vực)
-            if (!context.Areas.Any())
+            if (!await context.Areas.AnyAsync())
             {
                 context.Areas.AddRange(
-                    new Area { AreaName = "Hà Nội" },
-                    new Area { AreaName = "Hồ Chí Minh" },
-                    new Area { AreaName = "Đà Nẵng" }
+                    new Area { AreaName = "Hà Nội", AreaCode = "HN", IsActive = true },
+                    new Area { AreaName = "Hồ Chí Minh", AreaCode = "HCM", IsActive = true },
+                    new Area { AreaName = "Đà Nẵng", AreaCode = "DN", IsActive = true }
                 );
                 await context.SaveChangesAsync();
             }
 
-            // 5. Seed Warehouses (3 Kho hàng)
-            if (!context.Warehouses.Any())
+            // 5. Seed Warehouses (5 Kho hàng)
+            if (!await context.Warehouses.AnyAsync())
             {
                 var hn = await context.Areas.FirstOrDefaultAsync(a => a.AreaName == "Hà Nội");
                 var hcm = await context.Areas.FirstOrDefaultAsync(a => a.AreaName == "Hồ Chí Minh");
@@ -82,7 +84,7 @@ namespace BTLWebVanChuyen.Data
             }
 
             // 6. Seed PriceTables (3 Bảng giá)
-            if (!context.PriceTables.Any())
+            if (!await context.PriceTables.AnyAsync())
             {
                 var areas = await context.Areas.ToListAsync();
                 foreach (var area in areas)
@@ -98,16 +100,11 @@ namespace BTLWebVanChuyen.Data
                 await context.SaveChangesAsync();
             }
 
-            // ==================================================
             // 7. Seed Employees (3 Dispatcher + 3 Shipper)
-            // ==================================================
-
-            // Lấy Area từ DB để đảm bảo ID chính xác
             var areaHN = await context.Areas.FirstOrDefaultAsync(a => a.AreaName == "Hà Nội");
             var areaHCM = await context.Areas.FirstOrDefaultAsync(a => a.AreaName == "Hồ Chí Minh");
             var areaDN = await context.Areas.FirstOrDefaultAsync(a => a.AreaName == "Đà Nẵng");
 
-            // Danh sách Dispatcher mẫu
             var dispatcherData = new[]
             {
                 new { Email = "dispatcher.hn@webvanchuyen.com", Name = "Điều Phối Viên Hà Nội", Area = areaHN },
@@ -125,23 +122,19 @@ namespace BTLWebVanChuyen.Data
                         Email = item.Email,
                         FullName = item.Name,
                         EmailConfirmed = true,
-                        IsCustomer = false
+                        IsCustomer = false,
+                        IsEmployee = true
                     };
-                    var res = await userManager.CreateAsync(user, "Dispatcher@123");
-                    if (res.Succeeded)
+                    await CreateUserWithRoleAsync(userManager, user, "Dispatcher@123", "Dispatcher");
+                    context.Employees.Add(new Employee
                     {
-                        await userManager.AddToRoleAsync(user, "Dispatcher");
-                        context.Employees.Add(new Employee
-                        {
-                            UserId = user.Id,
-                            Role = EmployeeRole.Dispatcher,
-                            AreaId = item.Area.AreaId
-                        });
-                    }
+                        UserId = user.Id,
+                        Role = EmployeeRole.Dispatcher,
+                        AreaId = item.Area.AreaId
+                    });
                 }
             }
 
-            // Danh sách Shipper mẫu
             var shipperData = new[]
             {
                 new { Email = "shipper.hn@webvanchuyen.com", Name = "Shipper Hà Nội 1", Area = areaHN },
@@ -159,31 +152,26 @@ namespace BTLWebVanChuyen.Data
                         Email = item.Email,
                         FullName = item.Name,
                         EmailConfirmed = true,
-                        IsCustomer = false
+                        IsCustomer = false,
+                        IsEmployee = true
                     };
-                    var res = await userManager.CreateAsync(user, "Shipper@123");
-                    if (res.Succeeded)
+                    await CreateUserWithRoleAsync(userManager, user, "Shipper@123", "Shipper");
+                    context.Employees.Add(new Employee
                     {
-                        await userManager.AddToRoleAsync(user, "Shipper");
-                        context.Employees.Add(new Employee
-                        {
-                            UserId = user.Id,
-                            Role = EmployeeRole.Shipper,
-                            AreaId = item.Area.AreaId
-                        });
-                    }
+                        UserId = user.Id,
+                        Role = EmployeeRole.Shipper,
+                        AreaId = item.Area.AreaId
+                    });
                 }
             }
             await context.SaveChangesAsync();
 
-            // ==================================================
             // 8. Seed Customers (3 Khách hàng)
-            // ==================================================
             var customerData = new[]
             {
-                new { Email = "khach1@gmail.com", Name = "Nguyễn Văn A", Address = "123 Cầu Giấy, Hà Nội" },
-                new { Email = "khach2@gmail.com", Name = "Trần Thị B", Address = "456 Lê Lợi, Quận 1, HCM" },
-                new { Email = "khach3@gmail.com", Name = "Lê Văn C", Address = "789 Nguyễn Văn Linh, Đà Nẵng" }
+                new { Email = "khach1@gmail.com", Name = "Nguyễn Văn A", Address = "123 Cầu Giấy, Hà Nội", Phone = "0900000001" },
+                new { Email = "khach2@gmail.com", Name = "Trần Thị B", Address = "456 Lê Lợi, Quận 1, HCM", Phone = "0900000002" },
+                new { Email = "khach3@gmail.com", Name = "Lê Văn C", Address = "789 Nguyễn Văn Linh, Đà Nẵng", Phone = "0900000003" }
             };
 
             foreach (var item in customerData)
@@ -195,23 +183,40 @@ namespace BTLWebVanChuyen.Data
                         UserName = item.Email,
                         Email = item.Email,
                         FullName = item.Name,
-                        PhoneNumber = "090000000" + new Random().Next(1, 9),
+                        PhoneNumber = item.Phone,
                         EmailConfirmed = true,
-                        IsCustomer = true
+                        IsCustomer = true,
+                        IsEmployee = false
                     };
-                    var res = await userManager.CreateAsync(user, "Customer@123");
-                    if (res.Succeeded)
+                    await CreateUserWithRoleAsync(userManager, user, "Customer@123", "Customer");
+                    context.Customers.Add(new Customer
                     {
-                        await userManager.AddToRoleAsync(user, "Customer");
-                        context.Customers.Add(new Customer
-                        {
-                            UserId = user.Id,
-                            Address = item.Address
-                        });
-                    }
+                        UserId = user.Id,
+                        Address = item.Address
+                    });
                 }
             }
             await context.SaveChangesAsync();
+        }
+
+        private static async Task CreateUserWithRoleAsync(
+            UserManager<ApplicationUser> userManager,
+            ApplicationUser user,
+            string password,
+            string role)
+        {
+            var createResult = await userManager.CreateAsync(user, password);
+            EnsureIdentitySucceeded(createResult, $"Tạo user '{user.Email}'");
+
+            var roleResult = await userManager.AddToRoleAsync(user, role);
+            EnsureIdentitySucceeded(roleResult, $"Gán role '{role}' cho '{user.Email}'");
+        }
+
+        private static void EnsureIdentitySucceeded(IdentityResult result, string operation)
+        {
+            if (result.Succeeded) return;
+            var errors = string.Join("; ", result.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"{operation} thất bại: {errors}");
         }
     }
 }

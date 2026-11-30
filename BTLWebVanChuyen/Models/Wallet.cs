@@ -16,5 +16,8 @@ namespace BTLWebVanChuyen.Models
         public decimal Balance { get; set; } = 0; // Số dư
 
         public DateTime LastUpdated { get; set; } = DateTime.Now;
+
+        [ConcurrencyCheck]
+        public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
     }
 }
