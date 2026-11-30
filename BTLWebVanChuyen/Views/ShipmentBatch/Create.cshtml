@@ -23,11 +23,9 @@
                     @if (ViewBag.IsAdding != null)
                     {
                         <span>Đích đến: @ViewBag.BatchDestination</span>
-                        ;
                     }
                     else
                     {
-
                         <span>Chọn các đơn hàng cùng tuyến để đóng gói.</span>
                     }
                 </p>
@@ -134,18 +132,18 @@
                                 }
                             </select>
                         </div>
-                    }
 
-                    <div class="mb-4">
-                        <label class="form-label fw-bold text-secondary small text-uppercase">Tài xế / Xe tải (Tùy chọn)</label>
-                        <select id="shipperId" name="shipperId" class="form-select bg-light border-0" style="height: 45px;">
-                            <option value="">-- Không chỉ định --</option>
-                            @foreach (var s in shippers)
-                            {
-                                <option value="@s.Id">@s.User?.FullName</option>
-                            }
-                        </select>
-                    </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-secondary small text-uppercase">Tài xế / Xe tải (Tùy chọn)</label>
+                            <select id="shipperId" name="shipperId" class="form-select bg-light border-0" style="height: 45px;">
+                                <option value="">-- Không chỉ định --</option>
+                                @foreach (var s in shippers)
+                                {
+                                    <option value="@s.Id">@s.User?.FullName</option>
+                                }
+                            </select>
+                        </div>
+                    }
 
                     <div class="d-flex justify-content-between align-items-center mb-4 p-3 bg-light rounded-3 border border-light">
                         <span class="text-secondary fw-bold">Đã chọn:</span>
@@ -197,8 +195,9 @@
             .done(function (res) {
                 if (res.success) {
                     alert(res.message);
-                    // Chuyển hướng về trang chi tiết lô nếu là Add, hoặc Index nếu là Create
-                    window.location.href = '@Url.Action("Index", "ShipmentBatch")' + (mode === 'add' ? '/Details/' + data.batchId : '');
+                    window.location.href = mode === 'add'
+                        ? '@Url.Action("Details", "ShipmentBatch")/' + data.batchId
+                        : '@Url.Action("Index", "ShipmentBatch")';
                 } else {
                     alert("Lỗi: " + res.message);
                 }

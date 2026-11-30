@@ -1,0 +1,67 @@
+@model BTLWebVanChuyen.Controllers.PublicOrderTrackingViewModel
+@using BTLWebVanChuyen.Utility
+
+@{
+    ViewData["Title"] = "Tra cứu hành trình đơn hàng";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-9 col-lg-7">
+        <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+            <div class="card-header bg-primary text-white p-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h4 class="mb-0 fw-bold"><i class="fa-solid fa-route me-2"></i> @ViewData["Title"]</h4>
+                    <small class="opacity-75">Mã vận đơn: #@Model.TrackingCode</small>
+                </div>
+                <span class="badge bg-white text-primary fs-6 rounded-pill px-3 py-2">@Model.Status.GetDisplayName()</span>
+            </div>
+
+            <div class="card-body p-4">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="bg-light rounded-3 p-3 h-100">
+                            <small class="text-muted text-uppercase d-block">Khu vực gửi</small>
+                            <span class="fw-bold text-dark">@Model.PickupAreaName</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="bg-light rounded-3 p-3 h-100">
+                            <small class="text-muted text-uppercase d-block">Khu vực nhận</small>
+                            <span class="fw-bold text-dark">@Model.DeliveryAreaName</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="bg-light rounded-3 p-3 h-100">
+                            <small class="text-muted text-uppercase d-block">Ngày tạo đơn</small>
+                            <span class="fw-bold text-dark">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="text-uppercase text-success fw-bold mb-3 border-bottom pb-2">Lịch sử trạng thái</h6>
+                @if (Model.Logs.Any())
+                {
+                    <div class="timeline" style="max-height: 280px; overflow-y: auto;">
+                        @foreach (var log in Model.Logs)
+                        {
+                            <div class="border-start border-2 border-success ps-3 mb-3 ms-2">
+                                <p class="mb-0 fw-bold text-dark">@log.Status.GetDisplayName()</p>
+                                <small class="text-muted">@log.Time.ToString("dd/MM/yyyy HH:mm")</small>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">Chưa có cập nhật hành trình.</p>
+                }
+            </div>
+
+            <div class="card-footer bg-light p-3 text-center">
+                <a asp-action="Tracking" class="btn btn-outline-primary rounded-pill px-4 fw-bold">
+                    <i class="fa-solid fa-magnifying-glass me-2"></i>Tra cứu đơn khác
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

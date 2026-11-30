@@ -27,13 +27,16 @@
             </div>
         </div>
 
-        @if (ViewBag.Error != null)
+        @{
+            var errorMessage = ViewBag.Error as string ?? TempData["Error"] as string;
+        }
+        @if (!string.IsNullOrEmpty(errorMessage))
         {
             <div class="alert alert-danger mt-4 shadow-sm border-0 rounded-4 d-flex align-items-center animate__animated animate__fadeInUp">
                 <i class="fa-solid fa-circle-exclamation fa-2x me-3"></i>
                 <div>
                     <h6 class="fw-bold mb-0">Không tìm thấy!</h6>
-                    <p class="mb-0 small">@ViewBag.Error</p>
+                    <p class="mb-0 small">@errorMessage</p>
                 </div>
             </div>
         }

@@ -26,21 +26,6 @@ namespace BTLWebVanChuyen.Controllers
             return adminUsers.Select(u => u.Id).ToList();
         }
 
-        // Helper: Tạo thông báo
-        private async Task CreateNotificationAsync(string userId, string message, int? orderId = null)
-        {
-            if (string.IsNullOrWhiteSpace(userId)) return;
-            _context.Notifications.Add(new Notification
-            {
-                UserId = userId,
-                Message = message,
-                OrderId = orderId,
-                CreatedAt = DateTime.Now,
-                IsRead = false
-            });
-            await _context.SaveChangesAsync();
-        }
-
         // Helper: Tạo thông báo cho nhiều users
         private async Task CreateNotificationsAsync(IEnumerable<string> userIds, string message, int? orderId = null)
         {
@@ -64,7 +49,9 @@ namespace BTLWebVanChuyen.Controllers
         // INDEX: Tìm kiếm
         public async Task<IActionResult> Index(string searchString)
         {
-            var query = _context.Areas.AsQueryable();
+            var query = _context.Areas
+                .Include(a => a.Warehouses)
+                .AsQueryable();
 
             if (!string.IsNullOrEmpty(searchString))
             {
@@ -90,9 +77,10 @@ namespace BTLWebVanChuyen.Controllers
         // CREATE: Check trùng tên
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("AreaId,AreaName")] Area area)
+        public async Task<IActionResult> Create([Bind("AreaName")] Area area)
         {
-            if (_context.Areas.Any(a => a.AreaName == area.AreaName))
+            area.AreaName = area.AreaName?.Trim() ?? string.Empty;
+            if (await _context.Areas.AnyAsync(a => a.AreaName == area.AreaName))
             {
                 ModelState.AddModelError("AreaName", "Tên khu vực này đã tồn tại.");
             }
@@ -128,7 +116,11 @@ namespace BTLWebVanChuyen.Controllers
         {
             if (id != area.AreaId) return NotFound();
 
-            if (_context.Areas.Any(a => a.AreaName == area.AreaName && a.AreaId != id))
+            var existingArea = await _context.Areas.FindAsync(id);
+            if (existingArea == null) return NotFound();
+
+            area.AreaName = area.AreaName?.Trim() ?? string.Empty;
+            if (await _context.Areas.AnyAsync(a => a.AreaName == area.AreaName && a.AreaId != id))
             {
                 ModelState.AddModelError("AreaName", "Tên khu vực này đã tồn tại.");
             }
@@ -137,31 +129,30 @@ namespace BTLWebVanChuyen.Controllers
             {
                 try
                 {
-                    var oldArea = await _context.Areas.AsNoTracking().FirstOrDefaultAsync(a => a.AreaId == id);
-                    _context.Update(area);
+                    existingArea.AreaName = area.AreaName;
                     await _context.SaveChangesAsync();
                     
                     // Thông báo cho admin
                     var adminUserIds = await GetAdminUserIdsAsync();
                     await CreateNotificationsAsync(adminUserIds, 
-                        $"Khu vực '{area.AreaName}' đã được cập nhật.");
+                        $"Khu vực '{existingArea.AreaName}' đã được cập nhật.");
                     
                     // Thông báo cho employees trong khu vực này
                     var employeeUserIds = await _context.Employees
-                        .Where(e => e.AreaId == area.AreaId)
+                        .Where(e => e.AreaId == existingArea.AreaId)
                         .Select(e => e.UserId)
                         .ToListAsync();
                     if (employeeUserIds.Any())
                     {
                         await CreateNotificationsAsync(employeeUserIds,
-                            $"Khu vực làm việc của bạn '{area.AreaName}' đã được cập nhật.");
+                            $"Khu vực làm việc của bạn '{existingArea.AreaName}' đã được cập nhật.");
                     }
                     
                     TempData["Message"] = "Cập nhật thành công!";
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (!_context.Areas.Any(e => e.AreaId == id)) return NotFound();
+                    if (!await _context.Areas.AnyAsync(e => e.AreaId == id)) return NotFound();
                     else throw;
                 }
                 return RedirectToAction(nameof(Index));
@@ -172,7 +163,9 @@ namespace BTLWebVanChuyen.Controllers
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
-            var area = await _context.Areas.FirstOrDefaultAsync(m => m.AreaId == id);
+            var area = await _context.Areas
+                .Include(a => a.Warehouses)
+                .FirstOrDefaultAsync(m => m.AreaId == id);
             if (area == null) return NotFound();
             return View(area);
         }
@@ -198,29 +191,6 @@ namespace BTLWebVanChuyen.Controllers
             }
 
             var areaName = area.AreaName;
-            
-            // Thông báo cho employees trong khu vực này trước khi xóa
-            var employeeUserIds = await _context.Employees
-                .Where(e => e.AreaId == id)
-                .Select(e => e.UserId)
-                .ToListAsync();
-            if (employeeUserIds.Any())
-            {
-                await CreateNotificationsAsync(employeeUserIds,
-                    $"Khu vực làm việc của bạn '{areaName}' đã bị xóa khỏi hệ thống.");
-            }
-            
-            // Thông báo cho customers có đơn hàng trong khu vực này
-            var customerUserIds = await _context.Orders
-                .Where(o => o.PickupAreaId == id || o.DeliveryAreaId == id)
-                .Select(o => o.Customer.UserId)
-                .Distinct()
-                .ToListAsync();
-            if (customerUserIds.Any())
-            {
-                await CreateNotificationsAsync(customerUserIds,
-                    $"Khu vực '{areaName}' liên quan đến đơn hàng của bạn đã bị xóa khỏi hệ thống.");
-            }
             
             _context.Areas.Remove(area);
             await _context.SaveChangesAsync();
