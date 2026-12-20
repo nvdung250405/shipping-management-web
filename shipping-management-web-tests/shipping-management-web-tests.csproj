@@ -4,6 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RootNamespace>BTLWebVanChuyen.Tests</RootNamespace>
+    <AssemblyName>BTLWebVanChuyen.Tests</AssemblyName>
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -19,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\BTLWebVanChuyen\BTLWebVanChuyen.csproj" />
+    <ProjectReference Include="..\shipping-management-web\shipping-management-web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
