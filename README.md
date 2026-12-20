@@ -92,8 +92,9 @@ Trong môi trường phát triển, ứng dụng tự động khởi tạo dữ 
 
 ```text
 shipping-management-web/
-├── BTLWebVanChuyen.sln                 # Solution File
-└── BTLWebVanChuyen/                    # Web Application Project
+├── shipping-management-web.sln         # Solution File
+├── shipping-management-web/            # Web Application Project
+└── shipping-management-web-tests/      # Test Project
     ├── Controllers/                    # Controllers xử lý nghiệp vụ
     │   ├── AreaController.cs           # Quản lý khu vực
     │   ├── AuthController.cs           # Đăng ký, đăng nhập, đăng xuất, phân quyền từ chối
@@ -170,7 +171,7 @@ shipping-management-web/
 ### 1. Clone Repository
 ```bash
 git clone https://github.com/nvdung250405/shipping-management-web.git
-cd shipping-management-web/BTLWebVanChuyen
+cd shipping-management-web/shipping-management-web
 ```
 
 ### 2. Khôi phục Packages (Restore Dependencies)

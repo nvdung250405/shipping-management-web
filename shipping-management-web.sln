@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.36623.8
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BTLWebVanChuyen", "BTLWebVanChuyen\BTLWebVanChuyen.csproj", "{2F1F8C02-EF93-4A5A-806E-7B87DF35A43E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "shipping-management-web", "shipping-management-web\shipping-management-web.csproj", "{2F1F8C02-EF93-4A5A-806E-7B87DF35A43E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BTLWebVanChuyen.Tests", "BTLWebVanChuyen.Tests\BTLWebVanChuyen.Tests.csproj", "{2313C8DD-367F-4D49-A8EF-F121F71078A6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "shipping-management-web-tests", "shipping-management-web-tests\shipping-management-web-tests.csproj", "{2313C8DD-367F-4D49-A8EF-F121F71078A6}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
